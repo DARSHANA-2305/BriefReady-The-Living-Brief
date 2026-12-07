@@ -41,4 +41,18 @@ Works immediately using the built-in offline rule-based extractor and quote veri
 3. Under Build and deployment, set Source to "Deploy from a branch" (main / /(root)).
 4. Click Save. Your live site will be available at https://<your-username>.github.io/<repo-name>/.
 
-### Opt
+### Option 2: Vercel (Static + Optional Serverless AI)
+1. Import your GitHub repository in Vercel (https://vercel.com).
+2. Use a lowercase Project Name (e.g., briefready-the-living-brief), keep Root Directory as ./, and Application Preset as Other.
+3. (Optional for live AI extraction) Add api/analyse.js, package.json, and vercel.json to your repo, then add your key under Project Settings -> Environment Variables:
+   - OPENAI_API_KEY = your API key
+   - AI_MODEL = gpt-4o-mini (optional)
+4. Click Deploy.
+
+If /api/analyse is not configured or unavailable, BriefReady automatically falls back to its built-in rule-based analyser so every workflow continues to work offline.
+
+## Privacy
+
+- No account or login is required.
+- Project data is stored only in your browser's localStorage.
+- Optional PII redaction masks email addresses and phone numbers before analysis.
