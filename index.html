@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BriefReady – The Living Brief</title>
+  <meta name="description" content="Convert vague client requests into structured, verified project briefs without inventing requirements.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app-shell">
+    <!-- Top Navigation -->
+    <header class="site-header">
+      <div class="container header-inner">
+        <button type="button" class="brand-btn" data-nav="landing" aria-label="BriefReady Home">
+          <span class="brand-mark" aria-hidden="true">BR</span>
+          <span class="brand-text">
+            <span class="brand-name">BriefReady</span>
+            <span class="brand-sub">The Living Brief</span>
+          </span>
+        </button>
+
+        <button type="button" class="mobile-menu-btn" id="mobile-menu-toggle" aria-expanded="false" aria-controls="main-nav" aria-label="Toggle navigation menu">
+          <span aria-hidden="true">☰</span>
+        </button>
+
+        <nav id="main-nav" class="main-nav" aria-label="Primary navigation">
+          <button type="button" class="nav-link" data-nav="dashboard">Dashboard</button>
+          <button type="button" class="nav-link" data-nav="create">Create New Brief</button>
+          <button type="button" class="nav-link" data-nav="saved">Saved Projects</button>
+          <button type="button" class="nav-link" data-nav="settings">Settings</button>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main-content" class="main-content">
+      <!-- ==================== LANDING VIEW ==================== -->
+      <section id="view-landing" class="view active" aria-labelledby="landing-heading">
+        <div class="hero-section">
+          <div class="container hero-grid">
+            <div class="hero-copy">
+              <span class="pill-badge">AI proposes. Code verifies.</span>
+              <h1 id="landing-heading">Turn Vague Requests Into Clear Project Briefs.</h1>
+              <p class="hero-subtitle">BriefReady helps you understand exactly what your client wants before you start building.</p>
+              <div class="hero-actions">
+                <button type="button" class="btn btn-primary btn-lg" data-nav="create">Create Your First Brief</button>
+                <button type="button" class="btn btn-secondary btn-lg" id="btn-see-how">See How It Works</button>
+              </div>
+              <p class="hero-meta">No account required • Browser-local storage • Built-in quote verification</p>
+            </div>
+
+            <div class="hero-preview card">
+              <div class="preview-header">
+                <span class="demo-tag">Example Transformation</span>
+                <span class="status-pill status-unclear">⚠ 2 Unclear • ○ 6 Missing</span>
+              </div>
+              <div class="preview-request">
+                <p class="preview-label">Original Client Request</p>
+                <p class="preview-quote">
+                  “Build a <mark class="hl-amber">modern</mark> <mark class="hl-green">website</mark> <mark class="hl-amber">quickly</mark>.”
+                </p>
+              </div>
+              <div class="preview-results">
+                <div class="preview-row">
+                  <span class="status-pill status-confirmed">✓ Confirmed</span>
+                  <span>Deliverable: Website <em>(“website”)</em></span>
+                </div>
+                <div class="preview-row">
+                  <span class="status-pill status-unclear">⚠ Unclear</span>
+                  <span>Visual style: Modern <em>(“modern”)</em></span>
+                </div>
+                <div class="preview-row">
+                  <span class="status-pill status-unclear">⚠ Unclear</span>
+                  <span>Deadline: Quickly <em>(“quickly”)</em></span>
+                </div>
+                <div class="preview-row">
+                  <span class="status-pill status-missing">○ Missing</span>
+                  <span>Pages, features, content owner, budget, hosting, acceptance criteria</span>
+                </div>
+              </div>
+              <div class="preview-footer">
+                <button type="button" class="btn btn-outline btn-sm" id="btn-open-demo-landing">Open Interactive Demo</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <section id="how-it-works" class="landing-section">
+          <div class="container">
+            <div class="section-head">
+              <h2>How BriefReady Works</h2>
+              <p>A disciplined workflow that separates facts from assumptions before you quote or write code.</p>
+            </div>
+            <div class="steps-grid">
+              <article class="card step-card">
+                <span class="step-num">1</span>
+                <h3>Paste Request</h3>
+                <p>Drop in any raw client email, Slack thread, or chat message—with optional PII redaction.</p>
+              </article>
+              <article class="card step-card">
+                <span class="step-num">2</span>
+                <h3>Extract &amp; Verify</h3>
+                <p>Requirements are extracted into Confirmed, Unclear, and Missing. Code checks every quote against the original text.</p>
+              </article>
+              <article class="card step-card">
+                <span class="step-num">3</span>
+                <h3>Inspect Highlights</h3>
+                <p>Click green or amber highlights in the client’s words to trace each requirement back to exact evidence.</p>
+              </article>
+              <article class="card step-card">
+                <span class="step-num">4</span>
+                <h3>Brief &amp; Questions</h3>
+                <p>Edit the structured brief, export to PDF, and copy prioritised clarification questions for your client.</p>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <section class="landing-section section-alt">
+          <div class="container">
+            <div class="section-head">
+              <h2>Core Capabilities</h2>
+              <p>Designed around strict verification instead of guesswork.</p>
+            </div>
+            <div class="features-grid">
+              <article class="card feature-card">
+                <h3>Quote Verification Engine</h3>
+                <p>Every Confirmed or Unclear item must cite an exact substring from the request. Unsupported claims are automatically downgraded.</p>
+              </article>
+              <article class="card feature-card">
+                <h3>Interactive Highlighting</h3>
+                <p>Two-panel view linking green (Confirmed) and amber (Unclear) phrases directly to requirement cards and gap indicators.</p>
+              </article>
+              <article class="card feature-card">
+                <h3>Vague-Term Detector</h3>
+                <p>Rule-based scanner flags scope-creep words like “modern”, “quickly”, “simple”, and “ASAP” even when offline.</p>
+              </article>
+              <article class="card feature-card">
+                <h3>Decision Checklist</h3>
+                <p>Tracks 9 essential project decisions—pages, features, content owner, deadline, budget, revisions, hosting, and acceptance.</p>
+              </article>
+              <article class="card feature-card">
+                <h3>Editable Brief &amp; PDF</h3>
+                <p>Generates a clean project brief where unresolved items stay marked “To be confirmed” until explicitly agreed.</p>
+              </article>
+              <article class="card feature-card">
+                <h3>Prioritised Questions</h3>
+                <p>Automatically turns unclear and missing gaps into High, Medium, and Low priority questions ready to send.</p>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <section class="landing-section">
+          <div class="container two-col-info">
+            <div class="card info-card">
+              <h2>Built for Freelancers, Agencies &amp; Teams</h2>
+              <ul class="clean-list">
+                <li><strong>Prevent scope creep early:</strong> Spot missing content ownership, revision limits, and hosting details before quoting.</li>
+                <li><strong>Stop guessing deadlines:</strong> Turn “ASAP” and “quickly” into concrete target dates.</li>
+                <li><strong>Look professional from day one:</strong> Send structured briefs and focused clarification questions instead of messy follow-up emails.</li>
+              </ul>
+            </div>
+            <div class="card info-card">
+              <h2>Privacy &amp; Data Control</h2>
+              <ul class="clean-list">
+                <li><strong>Local-first storage:</strong> Analysed projects stay in your browser’s local storage—never stored on a server.</li>
+                <li><strong>Optional PII redaction:</strong> Mask email addresses and phone numbers before running AI analysis.</li>
+                <li><strong>Offline resilience:</strong> Rule-based extraction and vague-term detection continue working even without an AI connection.</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <footer class="site-footer">
+          <div class="container footer-inner">
+            <div>
+              <strong>BriefReady – The Living Brief</strong>
+              <p class="muted-text">AI proposes, code verifies. Round 2 Core Edition.</p>
+            </div>
+            <div class="footer-links">
+              <button type="button" class="link-btn" data-nav="dashboard">Dashboard</button>
+              <button type="button" class="link-btn" data-nav="create">Create New Brief</button>
+              <button type="button" class="link-btn" data-nav="saved">Saved Projects</button>
+              <button type="button" class="link-btn" data-nav="settings">Settings</button>
+            </div>
+          </div>
+        </footer>
+      </section>
+
+      <!-- ==================== DASHBOARD VIEW ==================== -->
+      <section id="view-dashboard" class="view" aria-labelledby="dashboard-heading">
+        <div class="container page-container">
+          <div class="page-header">
+            <div>
+              <h1 id="dashboard-heading">Dashboard</h1>
+              <p class="muted-text">Live statistics calculated from your locally saved projects.</p>
+            </div>
+            <div class="header-actions">
+              <button type="button" class="btn btn-secondary" id="btn-load-demo-dash">Load Demo Project</button>
+              <button type="button" class="btn btn-primary" data-nav="create">+ Create New Brief</button>
+            </div>
+          </div>
+
+          <div class="stats-grid" id="dashboard-stats">
+            <article class="card stat-card">
+              <span class="stat-label">Total Projects Analysed</span>
+              <strong class="stat-value" id="stat-total-projects">0</strong>
+            </article>
+            <article class="card stat-card stat-confirmed">
+              <span class="stat-label">✓ Confirmed Requirements</span>
+              <strong class="stat-value" id="stat-confirmed">0</strong>
+            </article>
+            <article class="card stat-card stat-unclear">
+              <span class="stat-label">⚠ Unclear Requirements</span>
+              <strong class="stat-value" id="stat-unclear">0</strong>
+            </article>
+            <article class="card stat-card stat-missing">
+              <span class="stat-label">○ Missing Requirements</span>
+              <strong class="stat-value" id="stat-missing">0</strong>
+            </article>
+          </div>
+
+          <div class="section-bar">
+            <h2>Recently Analysed Projects</h2>
+            <button type="button" class="link-btn" data-nav="saved">Manage all saved projects →</button>
+          </div>
+
+          <div id="dashboard-projects-list" class="projects-grid"></div>
+        </div>
+      </section>
+
+      <!-- ==================== CREATE NEW BRIEF VIEW ==================== -->
+      <section id="view-create" class="view" aria-labelledby="create-heading">
+        <div class="container page-container narrow-container">
+          <div class="page-header">
+            <div>
+              <h1 id="create-heading">Create New Brief</h1>
+              <p class="muted-text">Paste a client’s email or chat request. BriefReady preserves the exact original wording.</p>
+            </div>
+          </div>
+
+          <form id="create-brief-form" class="card form-card" novalidate>
+            <div class="form-row two-col">
+              <div class="form-group">
+                <label for="input-project-name">Project Name <span class="required">*</span></label>
+                <input type="text" id="input-project-name" required maxlength="120" placeholder="e.g., Acme Consulting Website">
+              </div>
+              <div class="form-group">
+                <label for="input-project-category">Project Category</label>
+                <select id="input-project-category">
+                  <option value="Website">Website</option>
+                  <option value="Web Application">Web Application</option>
+                  <option value="E-commerce">E-commerce</option>
+                  <option value="Mobile App">Mobile App</option>
+                  <option value="UI/UX Design">UI/UX Design</option>
+                  <option value="API / Backend">API / Backend</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <div class="label-row">
+                <label for="input-client-request">Client’s Original Request <span class="required">*</span></label>
+                <div class="inline-actions">
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-example-request">Example Request</button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-clear-request">Clear</button>
+                </div>
+              </div>
+              <textarea id="input-client-request" rows="8" required maxlength="12000" placeholder="Paste the exact email, chat message, or brief notes from your client..."></textarea>
+              <div class="char-meta">
+                <span id="request-char-count">0 characters</span>
+                <span>Exact wording will be verified against extracted requirements</span>
+              </div>
+            </div>
+
+            <div class="privacy-box">
+              <div class="privacy-options">
+                <label class="checkbox-label">
+                  <input type="checkbox" id="input-redact-pii">
+                  <span>Redact email addresses and phone numbers before analysis</span>
+                </label>
+                <label class="checkbox-label">
+                  <input type="checkbox" id="input-local-only">
+                  <span>Use offline rule-based analyser only (do not send to AI endpoint)</span>
+                </label>
+              </div>
+              <p class="privacy-disclosure">
+                <strong>Privacy disclosure:</strong> When AI analysis is enabled, your request text (after optional PII redaction) is sent securely to the configured serverless AI endpoint for extraction only and is never stored on a server. Saved projects stay solely in your browser.
+              </p>
+            </div>
+
+            <div id="create-error-box" class="alert alert-error hidden" role="alert"></div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary btn-lg" id="btn-analyse-request">
+                <span id="analyse-btn-text">Analyse Request</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- ==================== PROJECT WORKSPACE VIEW ==================== -->
+      <section id="view-workspace" class="view" aria-labelledby="workspace-project-title">
+        <div class="container page-container">
+          <div class="workspace-topbar card">
+            <div class="workspace-title-block">
+              <div class="breadcrumb-row">
+                <button type="button" class="link-btn" data-nav="dashboard">← Back to Dashboard</button>
+                <span id="ws-demo-badge" class="demo-tag hidden">Demonstration Data</span>
+                <span id="ws-engine-badge" class="engine-badge">Code Verified</span>
+              </div>
+              <h1 id="workspace-project-title">Project Title</h1>
+              <p class="muted-text" id="workspace-project-meta">Category • Created</p>
+            </div>
+            <div class="workspace-actions">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-ws-export-json">Export JSON</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-ws-save">Save Project</button>
+            </div>
+          </div>
+
+          <div class="verification-banner card" id="ws-verification-banner" aria-live="polite"></div>
+
+          <!-- Workspace Tabs -->
+          <div class="workspace-tabs" role="tablist" aria-label="Project analysis sections">
+            <button type="button" class="ws-tab active" role="tab" aria-selected="true" data-ws-tab="highlights">Highlights &amp; Requirements</button>
+            <button type="button" class="ws-tab" role="tab" aria-selected="false" data-ws-tab="vague">Vague Terms <span class="tab-count" id="count-vague-tab">0</span></button>
+            <button type="button" class="ws-tab" role="tab" aria-selected="false" data-ws-tab="checklist">Decision Checklist <span class="tab-count" id="count-checklist-tab">0</span></button>
+            <button type="button" class="ws-tab" role="tab" aria-selected="false" data-ws-tab="brief">Editable Brief</button>
+            <button type="button" class="ws-tab" role="tab" aria-selected="false" data-ws-tab="questions">Client Questions <span class="tab-count" id="count-questions-tab">0</span></button>
+          </div>
+
+          <!-- TAB 1: Highlights & Requirements -->
+          <div id="ws-panel-highlights" class="ws-panel active" role="tabpanel">
+            <div class="two-panel-grid">
+              <!-- Left Panel: Original Request -->
+              <div class="card panel-card">
+                <div class="panel-header">
+                  <div>
+                    <h2>Original Client Request</h2>
+                    <p class="muted-text">Click any highlighted phrase to inspect its extracted requirement.</p>
+                  </div>
+                  <div class="legend-pills">
+                    <span class="legend-item"><span class="swatch swatch-green"></span> Confirmed</span>
+                    <span class="legend-item"><span class="swatch swatch-amber"></span> Unclear</span>
+                    <span class="legend-item"><span class="swatch swatch-missing"></span> Missing Gap</span>
+                  </div>
+                </div>
+                <div id="original-request-highlighted" class="highlighted-text-box" tabindex="0"></div>
+
+                <div class="missing-gaps-box">
+                  <h3>Missing Information Gaps</h3>
+                  <p class="muted-text">Topics not found in the original request (click to jump to requirement):</p>
+                  <div id="missing-gaps-chips" class="gap-chips"></div>
+                </div>
+              </div>
+
+              <!-- Right Panel: Extracted Requirements -->
+              <div class="card panel-card">
+                <div class="panel-header">
+                  <div>
+                    <h2>Extracted Requirements</h2>
+                    <p class="muted-text">Every Confirmed &amp; Unclear item is verified against the source text.</p>
+                  </div>
+                </div>
+                <div class="filter-bar" role="group" aria-label="Filter requirements by status">
+                  <button type="button" class="filter-btn active" data-req-filter="ALL">All (<span id="rf-all">0</span>)</button>
+                  <button type="button" class="filter-btn" data-req-filter="CONFIRMED">✓ Confirmed (<span id="rf-confirmed">0</span>)</button>
+                  <button type="button" class="filter-btn" data-req-filter="UNCLEAR">⚠ Unclear (<span id="rf-unclear">0</span>)</button>
+                  <button type="button" class="filter-btn" data-req-filter="MISSING">○ Missing (<span id="rf-missing">0</span>)</button>
+                </div>
+                <div id="requirements-cards-list" class="requirements-list"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 2: Vague-Term Detection -->
+          <div id="ws-panel-vague" class="ws-panel" role="tabpanel">
+            <div class="card panel-card">
+              <div class="panel-header">
+                <div>
+                  <h2>Vague-Term Detection</h2>
+                  <p class="muted-text">Rule-based detector identifying subjective or risky phrases (works offline).</p>
+                </div>
+              </div>
+
+              <form id="ws-add-vague-form" class="inline-add-form">
+                <input type="text" id="ws-new-vague-term" placeholder="Add custom vague term (e.g., scalable)" maxlength="50" required>
+                <input type="text" id="ws-new-vague-reason" placeholder="Why is it unclear? (optional)" maxlength="160">
+                <button type="submit" class="btn btn-secondary btn-sm">+ Add &amp; Re-scan</button>
+              </form>
+
+              <div id="vague-terms-list" class="vague-list"></div>
+            </div>
+          </div>
+
+          <!-- TAB 3: Decision Checklist -->
+          <div id="ws-panel-checklist" class="ws-panel" role="tabpanel">
+            <div class="card panel-card">
+              <div class="panel-header">
+                <div>
+                  <h2>Decision Checklist</h2>
+                  <p class="muted-text">Compares extracted requirements against 9 essential project decisions. <strong>Internal review never replaces client confirmation.</strong></p>
+                </div>
+                <div class="inline-actions">
+                  <label class="checkbox-label">
+                    <input type="checkbox" id="chk-unresolved-only">
+                    <span>Show unresolved decisions only</span>
+                  </label>
+                </div>
+              </div>
+
+              <form id="ws-add-checklist-form" class="inline-add-form">
+                <input type="text" id="ws-new-checklist-label" placeholder="Add custom decision item (e.g., Accessibility level WCAG AA)" maxlength="80" required>
+                <button type="submit" class="btn btn-secondary btn-sm">+ Add Item</button>
+              </form>
+
+              <div id="decision-checklist-container" class="checklist-grid"></div>
+            </div>
+          </div>
+
+          <!-- TAB 4: Editable Project Brief -->
+          <div id="ws-panel-brief" class="ws-panel" role="tabpanel">
+            <div class="card panel-card">
+              <div class="panel-header">
+                <div>
+                  <h2>Living Project Brief</h2>
+                  <p class="muted-text">Only verified Confirmed facts appear as agreed requirements. Unresolved items remain “To be confirmed”.</p>
+                </div>
+                <div class="inline-actions">
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-brief">Copy Brief</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-download-pdf">Download PDF</button>
+                  <button type="button" class="btn btn-primary btn-sm" id="btn-save-brief">Save Changes</button>
+                </div>
+              </div>
+
+              <div id="editable-brief-form" class="brief-editor">
+                <div class="brief-section">
+                  <label for="brief-title">Project Title</label>
+                  <input type="text" id="brief-title" class="brief-input">
+                </div>
+
+                <div class="brief-section">
+                  <label for="brief-overview">Project Overview</label>
+                  <textarea id="brief-overview" rows="3" class="brief-input"></textarea>
+                </div>
+
+                <div class="brief-two-col">
+                  <div class="brief-section">
+                    <label for="brief-objectives">Objectives</label>
+                    <textarea id="brief-objectives" rows="3" class="brief-input"></textarea>
+                  </div>
+                  <div class="brief-section">
+                    <label for="brief-constraints">Constraints</label>
+                    <textarea id="brief-constraints" rows="3" class="brief-input"></textarea>
+                  </div>
+                </div>
+
+                <div class="brief-list-grid">
+                  <div class="brief-list-card brief-card-confirmed">
+                    <div class="brief-list-head">
+                      <h3>✓ Confirmed Requirements (Agreed)</h3>
+                      <button type="button" class="btn btn-ghost btn-xs" data-add-brief-item="confirmed">+ Add</button>
+                    </div>
+                    <ul id="brief-list-confirmed" class="brief-editable-list"></ul>
+                  </div>
+
+                  <div class="brief-list-card brief-card-unclear">
+                    <div class="brief-list-head">
+                      <h3>⚠ Unclear Requirements (To be confirmed)</h3>
+                      <button type="button" class="btn btn-ghost btn-xs" data-add-brief-item="unclear">+ Add</button>
+                    </div>
+                    <ul id="brief-list-unclear" class="brief-editable-list"></ul>
+                  </div>
+
+                  <div class="brief-list-card brief-card-missing">
+                    <div class="brief-list-head">
+                      <h3>○ Missing Requirements (To be confirmed)</h3>
+                      <button type="button" class="btn btn-ghost btn-xs" data-add-brief-item="missing">+ Add</button>
+                    </div>
+                    <ul id="brief-list-missing" class="brief-editable-list"></ul>
+                  </div>
+                </div>
+
+                <div class="brief-two-col">
+                  <div class="brief-section">
+                    <label for="brief-deliverables">Deliverables</label>
+                    <textarea id="brief-deliverables" rows="3" class="brief-input"></textarea>
+                  </div>
+                  <div class="brief-section">
+                    <label for="brief-features">Features</label>
+                    <textarea id="brief-features" rows="3" class="brief-input"></textarea>
+                  </div>
+                </div>
+
+                <div class="brief-three-col">
+                  <div class="brief-section">
+                    <label for="brief-deadline">Deadline</label>
+                    <input type="text" id="brief-deadline" class="brief-input">
+                  </div>
+                  <div class="brief-section">
+                    <label for="brief-budget">Budget</label>
+                    <input type="text" id="brief-budget" class="brief-input">
+                  </div>
+                  <div class="brief-section">
+                    <label for="brief-revisions">Revisions</label>
+                    <input type="text" id="brief-revisions" class="brief-input">
+                  </div>
+                </div>
+
+                <div class="brief-three-col">
+                  <div class="brief-section">
+                    <label for="brief-responsibilities">Responsibilities (Content &amp; Assets)</label>
+                    <textarea id="brief-responsibilities" rows="2" class="brief-input"></textarea>
+                  </div>
+                  <div class="brief-section">
+                    <label for="brief-acceptance">Acceptance Criteria</label>
+                    <textarea id="brief-acceptance" rows="2" class="brief-input"></textarea>
+                  </div>
+                  <div class="brief-section">
+                    <label for="brief-hosting">Hosting &amp; Deployment</label>
+                    <textarea id="brief-hosting" rows="2" class="brief-input"></textarea>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 5: Prioritised Client Questions -->
+          <div id="ws-panel-questions" class="ws-panel" role="tabpanel">
+            <div class="card panel-card">
+              <div class="panel-header">
+                <div>
+                  <h2>Prioritised Client Questions</h2>
+                  <p class="muted-text">Generated from actual Unclear and Missing requirements. Edit, copy, or regenerate anytime.</p>
+                </div>
+                <div class="inline-actions">
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-regenerate-questions">Regenerate Questions</button>
+                  <button type="button" class="btn btn-primary btn-sm" id="btn-copy-all-questions">Copy All Questions</button>
+                </div>
+              </div>
+
+              <div id="client-questions-container" class="questions-groups"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SAVED PROJECTS VIEW ==================== -->
+      <section id="view-saved" class="view" aria-labelledby="saved-heading">
+        <div class="container page-container">
+          <div class="page-header">
+            <div>
+              <h1 id="saved-heading">Saved Projects</h1>
+              <p class="muted-text">Stored locally in your browser. Export or import JSON backups anytime.</p>
+            </div>
+            <div class="header-actions">
+              <label class="btn btn-secondary btn-file">
+                Import JSON
+                <input type="file" id="input-import-json" accept="application/json,.json" hidden>
+              </label>
+              <button type="button" class="btn btn-secondary" id="btn-export-all-json">Export All</button>
+              <button type="button" class="btn btn-primary" data-nav="create">+ New Brief</button>
+            </div>
+          </div>
+
+          <div class="card search-bar-card">
+            <label for="saved-search-input" class="sr-only">Search saved projects</label>
+            <input type="search" id="saved-search-input" placeholder="Search saved projects by name, category, or request text...">
+          </div>
+
+          <div id="saved-projects-list" class="projects-grid"></div>
+        </div>
+      </section>
+
+      <!-- ==================== SETTINGS VIEW ==================== -->
+      <section id="view-settings" class="view" aria-labelledby="settings-heading">
+        <div class="container page-container narrow-container">
+          <div class="page-header">
+            <div>
+              <h1 id="settings-heading">Settings</h1>
+              <p class="muted-text">Configure analysis preferences, custom vague terms, and local data management.</p>
+            </div>
+          </div>
+
+          <div class="settings-stack">
+            <section class="card settings-card">
+              <h2>Analysis &amp; Privacy Preferences</h2>
+              <div class="form-group">
+                <label class="checkbox-label">
+                  <input type="checkbox" id="setting-default-redact">
+                  <span>Enable email &amp; phone redaction by default on Create New Brief</span>
+                </label>
+              </div>
+              <div class="form-group">
+                <label class="checkbox-label">
+                  <input type="checkbox" id="setting-offline-mode">
+                  <span>Force offline rule-based analyser (skip serverless AI API calls)</span>
+                </label>
+              </div>
+              <div class="form-group">
+                <label for="setting-api-endpoint">Serverless AI Endpoint Path / URL</label>
+                <input type="text" id="setting-api-endpoint" value="/api/analyse" placeholder="/api/analyse">
+                <small class="muted-text">Default is <code>/api/analyse</code> for Vercel deployments. Never enter API keys here.</small>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-save-settings">Save Settings</button>
+            </section>
+
+            <section class="card settings-card">
+              <h2>Custom Vague Terms</h2>
+              <p class="muted-text">Add domain-specific vague words to flag automatically alongside built-in terms.</p>
+              <form id="settings-vague-form" class="inline-add-form">
+                <input type="text" id="settings-vague-word" placeholder="Term (e.g., seamless)" maxlength="50" required>
+                <input type="text" id="settings-vague-why" placeholder="Why it is unclear" maxlength="160">
+                <input type="text" id="settings-vague-question" placeholder="Suggested client question" maxlength="180">
+                <button type="submit" class="btn btn-secondary btn-sm">Add Term</button>
+              </form>
+              <div id="settings-custom-vague-list" class="tags-list"></div>
+            </section>
+
+            <section class="card settings-card">
+              <h2>Local Data Management</h2>
+              <p class="muted-text">BriefReady stores all projects in your browser’s <code>localStorage</code>. Nothing is persisted on a server.</p>
+              <div class="inline-actions">
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-settings-export">Export All Projects (JSON)</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-settings-restore-demo">Restore Demo Project</button>
+                <button type="button" class="btn btn-danger btn-sm" id="btn-settings-clear-all">Clear All Saved Data</button>
+              </div>
+            </section>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Dedicated Print Container for Clean PDF Export -->
+  <div id="print-brief-sheet" class="print-only" aria-hidden="true"></div>
+
+  <!-- Toast Notification Region -->
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
