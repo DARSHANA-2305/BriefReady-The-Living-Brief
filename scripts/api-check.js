@@ -28,7 +28,7 @@ async function waitForReady(deadlineMs = 15000) {
   const started = Date.now();
   while (Date.now() - started < deadlineMs) {
     try {
-      const res = await fetch(`${BASE}/healthz`);
+      const res = await fetch(`${BASE}/api/health`);
       if (res.ok) return true;
     } catch {
       // server not up yet
@@ -57,7 +57,7 @@ async function main() {
 
   try {
     const ready = await waitForReady();
-    check("server starts and answers /healthz", ready, serverLog.trim());
+    check("server starts and answers /api/health", ready, serverLog.trim());
     if (!ready) throw new Error("server did not become ready");
 
     console.log("\nClient Answer Sheet round trip");
