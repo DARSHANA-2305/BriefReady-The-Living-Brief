@@ -176,7 +176,7 @@
           <div class="container footer-inner">
             <div>
               <strong>BriefReady – The Living Brief</strong>
-              <p class="muted-text">AI proposes, code verifies. Round 2 Core Edition.</p>
+              <p class="muted-text">AI proposes, code verifies. Round 3 Collaborative Edition.</p>
             </div>
             <div class="footer-links">
               <button type="button" class="link-btn" data-nav="dashboard">Dashboard</button>
@@ -323,19 +323,21 @@
 
           <div class="verification-banner card" id="ws-verification-banner" aria-live="polite"></div>
 
-          <!-- Workspace Tabs -->
+          <!-- Workspace Tabs (Round 2 + 3 Round 3 Improvements) -->
           <div class="workspace-tabs" role="tablist" aria-label="Project analysis sections">
             <button type="button" class="ws-tab active" role="tab" aria-selected="true" data-ws-tab="highlights">Highlights &amp; Requirements</button>
             <button type="button" class="ws-tab" role="tab" aria-selected="false" data-ws-tab="vague">Vague Terms <span class="tab-count" id="count-vague-tab">0</span></button>
+            <button type="button" class="ws-tab" role="tab" aria-selected="false" data-ws-tab="forks">Interpretation Forks <span class="tab-count" id="count-forks-tab">0</span></button>
             <button type="button" class="ws-tab" role="tab" aria-selected="false" data-ws-tab="checklist">Decision Checklist <span class="tab-count" id="count-checklist-tab">0</span></button>
             <button type="button" class="ws-tab" role="tab" aria-selected="false" data-ws-tab="brief">Editable Brief</button>
             <button type="button" class="ws-tab" role="tab" aria-selected="false" data-ws-tab="questions">Client Questions <span class="tab-count" id="count-questions-tab">0</span></button>
+            <button type="button" class="ws-tab" role="tab" aria-selected="false" data-ws-tab="answer-sheet">Client Answer Sheet <span class="tab-count" id="count-sheet-tab">0</span></button>
+            <button type="button" class="ws-tab" role="tab" aria-selected="false" data-ws-tab="followup">Follow-up &amp; History <span class="tab-count" id="count-followup-tab">0</span></button>
           </div>
 
           <!-- TAB 1: Highlights & Requirements -->
           <div id="ws-panel-highlights" class="ws-panel active" role="tabpanel">
             <div class="two-panel-grid">
-              <!-- Left Panel: Original Request -->
               <div class="card panel-card">
                 <div class="panel-header">
                   <div>
@@ -357,7 +359,6 @@
                 </div>
               </div>
 
-              <!-- Right Panel: Extracted Requirements -->
               <div class="card panel-card">
                 <div class="panel-header">
                   <div>
@@ -396,7 +397,24 @@
             </div>
           </div>
 
-          <!-- TAB 3: Decision Checklist -->
+          <!-- TAB 3 (ROUND 3 IMPROVEMENT 1): Interpretation Forks -->
+          <div id="ws-panel-forks" class="ws-panel" role="tabpanel">
+            <div class="card panel-card">
+              <div class="panel-header">
+                <div>
+                  <h2>Interpretation Forks</h2>
+                  <p class="muted-text">Compare alternative meanings for vague requirements. Selected interpretations stay <strong>Pending Client Confirmation</strong> and never replace original client wording.</p>
+                </div>
+                <div class="inline-actions">
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-open-custom-fork">+ Custom Interpretation</button>
+                  <button type="button" class="btn btn-primary btn-sm" id="btn-generate-forks">Generate / Refresh Forks</button>
+                </div>
+              </div>
+              <div id="forks-container" class="forks-container"></div>
+            </div>
+          </div>
+
+          <!-- TAB 4: Decision Checklist -->
           <div id="ws-panel-checklist" class="ws-panel" role="tabpanel">
             <div class="card panel-card">
               <div class="panel-header">
@@ -421,7 +439,7 @@
             </div>
           </div>
 
-          <!-- TAB 4: Editable Project Brief -->
+          <!-- TAB 5: Editable Project Brief -->
           <div id="ws-panel-brief" class="ws-panel" role="tabpanel">
             <div class="card panel-card">
               <div class="panel-header">
@@ -528,7 +546,7 @@
             </div>
           </div>
 
-          <!-- TAB 5: Prioritised Client Questions -->
+          <!-- TAB 6: Prioritised Client Questions -->
           <div id="ws-panel-questions" class="ws-panel" role="tabpanel">
             <div class="card panel-card">
               <div class="panel-header">
@@ -543,6 +561,113 @@
               </div>
 
               <div id="client-questions-container" class="questions-groups"></div>
+            </div>
+          </div>
+
+          <!-- TAB 7 (ROUND 3 IMPROVEMENT 2): Client Answer Sheet -->
+          <div id="ws-panel-answer-sheet" class="ws-panel" role="tabpanel">
+            <div class="card panel-card">
+              <div class="panel-header">
+                <div>
+                  <h2>Shareable Client Answer Sheet</h2>
+                  <p class="muted-text" id="sheet-status-summary">Prioritised clarification form synced with unclear items, missing gaps, and unresolved forks.</p>
+                </div>
+                <div class="inline-actions">
+                  <select id="sheet-priority-filter" class="brief-input" style="width:auto;">
+                    <option value="ALL">All Priorities</option>
+                    <option value="High">High Priority</option>
+                    <option value="Medium">Medium Priority</option>
+                    <option value="Low">Low Priority</option>
+                  </select>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-sheet-add">+ Add Question</button>
+                  <button type="button" class="btn btn-primary btn-sm" id="btn-sheet-generate">Auto-Generate Sheet</button>
+                </div>
+              </div>
+
+              <div class="sheet-toolbar">
+                <div class="inline-actions">
+                  <button type="button" class="btn btn-primary btn-sm" id="btn-sheet-share">Generate Shareable Link</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-sheet-pdf">Download PDF</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-sheet-json">Download JSON</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-sheet-copy-text">Copy Questions</button>
+                </div>
+                <div id="sheet-share-box" class="sheet-share-row hidden">
+                  <input type="text" id="sheet-share-url" class="brief-input" readonly>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-sheet-copy-link">Copy Link</button>
+                  <button type="button" class="btn btn-outline btn-sm" id="btn-sheet-open-link">Open Client View</button>
+                </div>
+                <p id="sheet-share-note" class="muted-text" style="margin:6px 0 0;font-size:0.82rem;"></p>
+              </div>
+
+              <div id="sheet-questions-list" class="questions-list"></div>
+            </div>
+
+            <div class="card panel-card" style="margin-top:16px;">
+              <div class="panel-header">
+                <div>
+                  <h2>Client Submissions &amp; Owner Review</h2>
+                  <p class="muted-text">The Living Project Brief updates only after you review and accept the client’s answers.</p>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-sheet-refresh-subs">Refresh Submissions</button>
+              </div>
+              <div id="sheet-submissions-list"></div>
+            </div>
+          </div>
+
+          <!-- TAB 8 (ROUND 3 IMPROVEMENT 3): Follow-up Diff & Change Tracking -->
+          <div id="ws-panel-followup" class="ws-panel" role="tabpanel">
+            <div class="card panel-card">
+              <div class="panel-header">
+                <div>
+                  <h2>Follow-up Request &amp; Scope Diff</h2>
+                  <p class="muted-text">Compare updated client messages against the original request and current brief without overwriting confirmed requirements automatically.</p>
+                </div>
+                <button type="button" class="btn btn-primary btn-sm" id="btn-compare-followup">Compare Follow-up Request</button>
+              </div>
+              <div class="form-group">
+                <label for="followup-request-input">Paste Updated Client Request / Follow-up Message</label>
+                <textarea id="followup-request-input" rows="4" class="brief-input" placeholder='e.g., "Update the website to have 8 pages instead of 5, add a mobile application, and include two additional payment methods."'></textarea>
+              </div>
+              <div class="panel-header" style="margin-top:14px;">
+                <div class="diff-legend">
+                  <span class="diff-badge diff-added">Added</span>
+                  <span class="diff-badge diff-removed">Removed</span>
+                  <span class="diff-badge diff-modified">Modified</span>
+                  <span class="diff-badge diff-unchanged">Unchanged</span>
+                  <span class="diff-badge diff-conflicting">Conflicting</span>
+                </div>
+                <div id="followup-diff-actions" class="inline-actions hidden">
+                  <button type="button" class="btn btn-danger btn-sm" id="btn-reject-all-diffs">Reject Changes</button>
+                  <button type="button" class="btn btn-primary btn-sm" id="btn-approve-all-diffs">Approve Changes &amp; Update Brief</button>
+                </div>
+              </div>
+              <div id="followup-diff-list" class="diff-list"></div>
+            </div>
+
+            <div class="two-panel-grid" style="margin-top:16px;">
+              <div class="card panel-card">
+                <div class="panel-header">
+                  <div>
+                    <h2>Change History Timeline</h2>
+                    <p class="muted-text">Complete audit trail across analysis, answers, and modifications.</p>
+                  </div>
+                  <div class="inline-actions">
+                    <button type="button" class="btn btn-secondary btn-xs" id="btn-export-history-json">Export JSON</button>
+                    <button type="button" class="btn btn-secondary btn-xs" id="btn-export-history-pdf">Export PDF</button>
+                  </div>
+                </div>
+                <div id="followup-history-timeline" class="timeline-list"></div>
+              </div>
+
+              <div class="card panel-card">
+                <div class="panel-header">
+                  <div>
+                    <h2>Brief Versions &amp; Restore</h2>
+                    <p class="muted-text">Inspect or restore any earlier brief version.</p>
+                  </div>
+                </div>
+                <div id="followup-versions-list" class="versions-list"></div>
+              </div>
             </div>
           </div>
         </div>
@@ -633,6 +758,160 @@
         </div>
       </section>
     </main>
+  </div>
+
+  <!-- Separate Client-Facing Answer Sheet View (?sheet=TOKEN) -->
+  <div id="client-portal" class="client-portal hidden">
+    <div class="container narrow-container">
+      <div class="card client-portal-header">
+        <div class="brand-btn" style="padding:0;cursor:default;">
+          <span class="brand-mark" aria-hidden="true">BR</span>
+          <span class="brand-text">
+            <span class="brand-name">BriefReady Client Answer Sheet</span>
+            <span class="brand-sub">Please review and submit your clarification answers</span>
+          </span>
+        </div>
+        <h1 id="cp-project-title" style="margin:12px 0 4px;">Project Clarification</h1>
+        <p id="cp-sheet-meta" class="muted-text" style="margin:0;"></p>
+      </div>
+
+      <div id="cp-error-box" class="alert alert-error hidden" role="alert"></div>
+      <form id="cp-questions-form" class="questions-list" novalidate></form>
+
+      <div id="cp-actions" class="form-actions" style="gap:10px;margin-top:16px;">
+        <button type="button" class="btn btn-secondary" id="btn-cp-save-draft">Save Draft</button>
+        <button type="button" class="btn btn-primary" id="btn-cp-submit">Submit Answers</button>
+      </div>
+
+      <div id="cp-confirmation" class="card panel-card hidden" style="margin-top:16px;">
+        <h2 style="color:var(--confirmed);margin-top:0;">✓ Thank You — Answers Submitted</h2>
+        <p class="muted-text">Your responses have been recorded for review. The Living Project Brief will only be updated once the project owner reviews and accepts your answers.</p>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-cp-receipt">Download Response Receipt (JSON)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Round 3 Modals -->
+  <div id="custom-fork-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="custom-fork-modal-title">
+    <div class="modal-card card">
+      <div class="panel-header">
+        <h2 id="custom-fork-modal-title">Add / Edit Interpretation</h2>
+        <button type="button" class="btn btn-ghost btn-xs" id="btn-close-custom-fork">✕</button>
+      </div>
+      <input type="hidden" id="custom-fork-edit-opt">
+      <div class="form-group">
+        <label for="custom-fork-select">Vague Requirement</label>
+        <select id="custom-fork-select"></select>
+      </div>
+      <div class="form-group">
+        <label for="custom-fork-title">Interpretation Title *</label>
+        <input type="text" id="custom-fork-title" placeholder="e.g., Minimalist Storefront">
+      </div>
+      <div class="form-group">
+        <label for="custom-fork-explanation">Explanation *</label>
+        <textarea id="custom-fork-explanation" rows="2"></textarea>
+      </div>
+      <div class="form-row two-col">
+        <div class="form-group">
+          <label for="custom-fork-features">Features Included (comma-separated)</label>
+          <input type="text" id="custom-fork-features">
+        </div>
+        <div class="form-group">
+          <label for="custom-fork-assumptions">Assumptions (comma-separated)</label>
+          <input type="text" id="custom-fork-assumptions">
+        </div>
+      </div>
+      <div class="form-row two-col">
+        <div class="form-group">
+          <label for="custom-fork-impact">Potential Scope Impact</label>
+          <input type="text" id="custom-fork-impact">
+        </div>
+        <div class="form-group">
+          <label for="custom-fork-missing">Missing Information</label>
+          <input type="text" id="custom-fork-missing">
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="custom-fork-question">Suggested Clarification Question</label>
+        <input type="text" id="custom-fork-question">
+      </div>
+      <div class="form-actions">
+        <button type="button" class="btn btn-primary btn-sm" id="btn-save-custom-fork">Save Interpretation</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="sheet-question-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="sq-modal-title">
+    <div class="modal-card card">
+      <div class="panel-header">
+        <h2 id="sq-modal-title">Add Client Question</h2>
+        <button type="button" class="btn btn-ghost btn-xs" id="btn-close-sq">✕</button>
+      </div>
+      <input type="hidden" id="sq-edit-id">
+      <div class="brief-three-col">
+        <div class="form-group">
+          <label for="sq-category">Category</label>
+          <select id="sq-category">
+            <option value="Unclear Requirement">Unclear Requirement</option>
+            <option value="Missing Information">Missing Information</option>
+            <option value="Interpretation Fork">Interpretation Fork</option>
+            <option value="Constraints">Constraints</option>
+            <option value="Deadlines">Deadlines</option>
+            <option value="Budget">Budget</option>
+            <option value="Deliverables">Deliverables</option>
+            <option value="Acceptance Criteria">Acceptance Criteria</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="sq-priority">Priority</label>
+          <select id="sq-priority">
+            <option value="High">High</option>
+            <option value="Medium">Medium</option>
+            <option value="Low">Low</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="sq-type">Answer Type</label>
+          <select id="sq-type">
+            <option value="short_text">Short Text</option>
+            <option value="long_text">Long Text</option>
+            <option value="yes_no">Yes / No</option>
+            <option value="multiple_choice">Multiple Choice</option>
+            <option value="date">Date</option>
+            <option value="number">Number</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="sq-original-req">Original Requirement</label>
+        <input type="text" id="sq-original-req" placeholder="Original requirement reference">
+      </div>
+      <div class="form-group">
+        <label for="sq-text">Question Description *</label>
+        <textarea id="sq-text" rows="2"></textarea>
+      </div>
+      <div class="form-group hidden" id="sq-options-wrap">
+        <label for="sq-options">Multiple Choice Options (comma-separated)</label>
+        <input type="text" id="sq-options" placeholder="Option A, Option B, Option C">
+      </div>
+      <label class="checkbox-label">
+        <input type="checkbox" id="sq-mandatory">
+        <span>Mandatory question for client submission</span>
+      </label>
+      <div class="form-actions" style="margin-top:12px;">
+        <button type="button" class="btn btn-primary btn-sm" id="btn-save-sq">Save Question</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="version-preview-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="version-preview-heading">
+    <div class="modal-card card">
+      <div class="panel-header">
+        <h2 id="version-preview-heading">Version Snapshot</h2>
+        <button type="button" class="btn btn-ghost btn-xs" id="btn-close-version-preview">✕</button>
+      </div>
+      <div id="version-preview-body"></div>
+    </div>
   </div>
 
   <!-- Dedicated Print Container for Clean PDF Export -->
