@@ -300,8 +300,8 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  if (url.pathname === "/healthz") {
-    res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
+  if (url.pathname === "/api/health" || url.pathname === "/healthz") {
+    res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
     return res.end("ok");
   }
 
