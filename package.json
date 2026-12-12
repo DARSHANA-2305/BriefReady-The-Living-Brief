@@ -1,0 +1,14 @@
+{
+  "name": "briefready-the-living-brief",
+  "version": "3.0.0",
+  "private": true,
+  "description": "BriefReady – The Living Brief: turn vague client requests into clear, verified project briefs.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "check": "node --check app.js && node --check server.js"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
