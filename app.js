@@ -1,6 +1,7 @@
+
 /* ==========================================================================
-   BriefReady – The Living Brief (Round 2 Core Edition)
-   Principle: AI proposes, code verifies.
+   BriefReady – The Living Brief (Round 2 Core + Round 3 Improvements)
+   Principle: AI proposes, code verifies. Clients confirm. Every change tracked.
    ========================================================================== */
 
 (() => {
@@ -9,7 +10,8 @@
   const STORAGE_KEYS = {
     PROJECTS: "briefready_projects_v2",
     SETTINGS: "briefready_settings_v2",
-    INITIALIZED: "briefready_initialized_v2"
+    INITIALIZED: "briefready_initialized_v2",
+    LOCAL_SHEETS: "briefready_local_sheets_v3"
   };
 
   const DEFAULT_SETTINGS = {
@@ -82,6 +84,87 @@
     }
   ];
 
+  const INTERPRETATION_TEMPLATES = {
+    modern: [
+      {
+        title: "Minimalist Clean Website",
+        explanation: "A minimalist website with a clean layout, simple navigation, and limited colours.",
+        features: ["Clean typography", "Simple navigation", "Minimalist color palette"],
+        assumptions: ["Low visual clutter preferred", "Standard responsive grid"],
+        impact: "Low design overhead; fast frontend build",
+        missing: "Brand colours, reference sites",
+        question: "Do you prefer a minimalist website with clean layout and limited colours?"
+      },
+      {
+        title: "Professional Corporate Website",
+        explanation: "A professional corporate website with a structured layout, business-focused content, and responsive design.",
+        features: ["Structured service sections", "Trust badges", "Responsive business templates"],
+        assumptions: ["Formal business audience", "Content copy provided"],
+        impact: "Moderate UI effort (+2-3 days)",
+        missing: "Target audience, business copy",
+        question: "Should we follow a structured corporate website design?"
+      },
+      {
+        title: "Visually Rich Interactive Website",
+        explanation: "A visually rich website with animations, interactive elements, and modern UI components.",
+        features: ["Motion transitions", "Interactive components", "Custom UI states"],
+        assumptions: ["Higher budget for frontend polish", "Media assets ready"],
+        impact: "High frontend effort (+1-2 weeks)",
+        missing: "Animation guidelines, performance targets",
+        question: "Are animations and interactive visual elements a priority for launch?"
+      }
+    ],
+    quickly: [
+      {
+        title: "2-Week MVP Release",
+        explanation: "Core pages and essential features launched first, deferring secondary enhancements.",
+        features: ["Essential pages only", "Standard components"],
+        assumptions: ["Immediate client feedback (<24h)"],
+        impact: "Requires strict MVP scope lock",
+        missing: "Exact launch date, must-have features",
+        question: "Is a 2-week MVP release covering core features only acceptable?"
+      },
+      {
+        title: "4-6 Week Standard Delivery",
+        explanation: "Balanced schedule covering full initial scope, staging review, and QA testing.",
+        features: ["Complete initial pages", "Cross-browser QA"],
+        assumptions: ["Weekly milestone approvals"],
+        impact: "Balanced timeline and quality",
+        missing: "Hard marketing deadline",
+        question: "Does a 4-6 week delivery window fit your target launch date?"
+      },
+      {
+        title: "Phased Rolling Releases",
+        explanation: "Phase 1 launches core deliverables early; Phase 2 adds secondary features.",
+        features: ["Phase 1 core launch", "Phase 2 roadmap"],
+        assumptions: ["Phased milestone sign-offs"],
+        impact: "Reduces launch risk while preserving larger scope",
+        missing: "Phase 1 vs Phase 2 split",
+        question: "Would you prefer splitting the project into Phase 1 and Phase 2 releases?"
+      }
+    ],
+    simple: [
+      {
+        title: "Single-Flow Essential Scope",
+        explanation: "Fewer pages (3-5) with streamlined user journeys and zero custom integrations.",
+        features: ["3-5 core pages", "Basic contact form"],
+        assumptions: ["No complex dashboards or multi-role auth"],
+        impact: "Low complexity and budget",
+        missing: "Exact page count",
+        question: "Can we scope 'simple' to 3-5 core pages without custom integrations?"
+      },
+      {
+        title: "Clean UI Over Full Feature Set",
+        explanation: "Keep full functional capabilities underneath, presented via uncluttered screens.",
+        features: ["Progressive disclosure", "Guided flows"],
+        assumptions: ["Standard feature requirements still needed"],
+        impact: "Moderate UX design effort",
+        missing: "Core feature list",
+        question: "Do you want fewer features overall, or full features presented in a clean UI?"
+      }
+    ]
+  };
+
   const FIXED_CHECKLIST_TEMPLATES = [
     { key: "pages", label: "Number of pages", categories: ["Deliverables", "Content requirements"] },
     { key: "features", label: "Required features", categories: ["Features"] },
@@ -116,7 +199,10 @@
     activeWsTab: "highlights",
     reqFilter: "ALL",
     selectedReqId: null,
-    unresolvedOnly: false
+    unresolvedOnly: false,
+    sheetPriorityFilter: "ALL",
+    lastDiffResults: [],
+    lastFollowUpText: ""
   };
 
   /* -------------------- Utilities -------------------- */
@@ -146,8 +232,17 @@
     }
   }
 
+  function formatDateTime(iso) {
+    try {
+      return new Date(iso).toLocaleString();
+    } catch {
+      return iso || "";
+    }
+  }
+
   function showToast(message) {
     const container = document.getElementById("toast-container");
+    if (!container) return;
     const el = document.createElement("div");
     el.className = "toast";
     el.textContent = message;
@@ -184,6 +279,20 @@
     ta.remove();
   }
 
+  function encodeBase64Utf8(str) {
+    const bytes = new TextEncoder().encode(str);
+    let bin = "";
+    bytes.forEach((b) => { bin += String.fromCharCode(b); });
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+
+  function decodeBase64Utf8(b64url) {
+    const b64 = b64url.replace(/-/g, "+").replace(/_/g, "/");
+    const bin = atob(b64);
+    const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+    return new TextDecoder().decode(bytes);
+  }
+
   function redactPII(text) {
     let emails = 0;
     let phones = 0;
@@ -200,6 +309,49 @@
       return match;
     });
     return { text: redacted, emails, phones };
+  }
+
+  /* -------------------- Round 3 Data Normalizer -------------------- */
+
+  function ensureRound3Fields(project) {
+    if (!project) return project;
+    if (!Array.isArray(project.forks)) project.forks = [];
+    if (!Array.isArray(project.answerSheet)) project.answerSheet = [];
+    if (!Array.isArray(project.submissions)) project.submissions = [];
+    if (!Array.isArray(project.history)) project.history = [];
+    if (!Array.isArray(project.versions)) project.versions = [];
+    if (typeof project.version !== "number") project.version = 1;
+    if (project.shareToken === undefined) project.shareToken = null;
+    return project;
+  }
+
+  function addHistoryEvent(project, type, title, detail = "") {
+    ensureRound3Fields(project);
+    project.history.unshift({
+      id: uid("evt"),
+      timestamp: new Date().toISOString(),
+      type,
+      title,
+      detail
+    });
+    project.updatedAt = new Date().toISOString();
+  }
+
+  function createVersionSnapshot(project, reason) {
+    ensureRound3Fields(project);
+    const nextVer = project.versions.length
+      ? Math.max(...project.versions.map((v) => v.version)) + 1
+      : 1;
+    project.version = nextVer;
+    project.versions.unshift({
+      version: nextVer,
+      timestamp: new Date().toISOString(),
+      reason,
+      snapshot: {
+        brief: JSON.parse(JSON.stringify(project.brief)),
+        requirements: JSON.parse(JSON.stringify(project.requirements))
+      }
+    });
   }
 
   /* -------------------- Storage -------------------- */
@@ -219,7 +371,7 @@
       if (rawProjects) {
         const parsed = JSON.parse(rawProjects);
         if (Array.isArray(parsed)) {
-          state.projects = parsed;
+          state.projects = parsed.map(ensureRound3Fields);
         }
       }
     } catch {
@@ -245,7 +397,8 @@
   }
 
   function getActiveProject() {
-    return state.projects.find((p) => p.id === state.activeProjectId) || null;
+    const p = state.projects.find((item) => item.id === state.activeProjectId) || null;
+    return ensureRound3Fields(p);
   }
 
   /* -------------------- Vague-Term Detection (Rule-Based) -------------------- */
@@ -878,6 +1031,443 @@
     return questions;
   }
 
+  /* ==========================================================================
+     ROUND 3 IMPROVEMENT 1: INTERPRETATION FORKS
+     ========================================================================== */
+
+  function buildForksForProject(project) {
+    ensureRound3Fields(project);
+    const existingByWord = new Map(project.forks.map((f) => [f.sourceTerm.toLowerCase(), f]));
+    const unclearItems = [];
+
+    (project.vagueTerms || []).forEach((vt) => {
+      unclearItems.push({
+        term: vt.word,
+        canonical: (vt.canonical || vt.word).toLowerCase(),
+        clause: vt.sentence || vt.word
+      });
+    });
+
+    (project.requirements || [])
+      .filter((r) => r.status === "UNCLEAR" && r.quote)
+      .forEach((r) => {
+        const lower = r.quote.toLowerCase();
+        if (!unclearItems.some((u) => u.term.toLowerCase() === lower)) {
+          unclearItems.push({
+            term: r.quote,
+            canonical: lower,
+            clause: r.quote
+          });
+        }
+      });
+
+    const rebuilt = [];
+    unclearItems.forEach((item) => {
+      if (existingByWord.has(item.term.toLowerCase())) {
+        rebuilt.push(existingByWord.get(item.term.toLowerCase()));
+        return;
+      }
+
+      const templates = INTERPRETATION_TEMPLATES[item.canonical] || [
+        {
+          title: `Standard Default for "${item.term}"`,
+          explanation: `Implement "${item.term}" using standard best-practice defaults with minimal custom complexity.`,
+          features: ["Clean default template", "Standard responsive behavior"],
+          assumptions: ["No custom edge-case workflows"],
+          impact: "Low-to-medium effort",
+          missing: "Specific measurable benchmark",
+          question: `What specific outcome do you expect for "${item.term}"?`
+        },
+        {
+          title: `Enhanced / Custom "${item.term}"`,
+          explanation: `Tailored implementation of "${item.term}" with bespoke design and configurable options.`,
+          features: ["Custom UI components", "Extended configuration"],
+          assumptions: ["Additional review cycles"],
+          impact: "Medium-to-high scope impact",
+          missing: "Reference examples & priority level",
+          question: `Do you have reference examples or strict requirements for "${item.term}"?`
+        }
+      ];
+
+      rebuilt.push({
+        id: uid("fork"),
+        sourceTerm: item.term,
+        originalClause: item.clause,
+        status: "Unresolved",
+        selectedOptionId: null,
+        options: templates.map((t, idx) => ({
+          id: uid("opt"),
+          label: `Interpretation ${String.fromCharCode(65 + idx)}`,
+          title: t.title,
+          explanation: t.explanation,
+          features: [...t.features],
+          assumptions: [...t.assumptions],
+          impact: t.impact,
+          missing: t.missing,
+          question: t.question,
+          rejected: false,
+          custom: false
+        }))
+      });
+    });
+
+    project.forks = rebuilt;
+  }
+
+  function syncForkSelectionToBrief(project) {
+    ensureRound3Fields(project);
+    const nonForkUnclear = (project.brief.unclearItems || []).filter((line) => !line.startsWith("[Interpretation Fork"));
+    const forkLines = project.forks
+      .filter((f) => f.selectedOptionId)
+      .map((f) => {
+        const opt = f.options.find((o) => o.id === f.selectedOptionId);
+        if (!opt) return null;
+        return `[Interpretation Fork - ${f.status}] "${f.sourceTerm}" -> ${opt.title}: ${opt.explanation}`;
+      })
+      .filter(Boolean);
+
+    project.brief.unclearItems = [...nonForkUnclear, ...forkLines];
+    project.updatedAt = new Date().toISOString();
+  }
+
+  /* ==========================================================================
+     ROUND 3 IMPROVEMENT 2: CLIENT ANSWER SHEET
+     ========================================================================== */
+
+  function generateAnswerSheetForProject(project) {
+    ensureRound3Fields(project);
+    const existing = new Set(project.answerSheet.map((q) => q.text.toLowerCase()));
+    let added = 0;
+
+    const pushSheetQ = (item) => {
+      const cleanText = String(item.text || "").trim();
+      if (!cleanText || existing.has(cleanText.toLowerCase())) return;
+      existing.add(cleanText.toLowerCase());
+      added += 1;
+      project.answerSheet.push({
+        id: uid("sq"),
+        number: project.answerSheet.length + 1,
+        category: item.category || "Missing Information",
+        priority: item.priority || "Medium",
+        originalReq: item.originalReq || "Project Request",
+        text: cleanText,
+        type: item.type || "short_text",
+        options: item.options || [],
+        mandatory: Boolean(item.mandatory),
+        status: "Awaiting Answer",
+        answer: "",
+        comments: ""
+      });
+    };
+
+    project.forks.forEach((fork) => {
+      const chosen = fork.options.find((o) => o.id === fork.selectedOptionId);
+      if (chosen) {
+        pushSheetQ({
+          category: "Interpretation Fork",
+          priority: "High",
+          originalReq: fork.originalClause,
+          text: `We interpreted "${fork.sourceTerm}" as "${chosen.title}" (${chosen.explanation}). Do you confirm this interpretation?`,
+          type: "yes_no",
+          mandatory: true
+        });
+      } else {
+        pushSheetQ({
+          category: "Interpretation Fork",
+          priority: "High",
+          originalReq: fork.originalClause,
+          text: `For "${fork.sourceTerm}", which interpretation best matches your expectation?`,
+          type: "multiple_choice",
+          options: fork.options.filter((o) => !o.rejected).map((o) => o.title),
+          mandatory: true
+        });
+      }
+    });
+
+    (project.requirements || [])
+      .filter((r) => r.status !== "CONFIRMED")
+      .forEach((r) => {
+        const lower = `${r.category} ${r.name}`.toLowerCase();
+        if (lower.includes("budget")) {
+          pushSheetQ({
+            category: "Budget",
+            priority: "High",
+            originalReq: r.quote || "Missing Budget",
+            text: "What is your allocated budget range for this project?",
+            type: "short_text",
+            mandatory: true
+          });
+        } else if (lower.includes("deadline")) {
+          pushSheetQ({
+            category: "Deadlines",
+            priority: "High",
+            originalReq: r.quote || "Missing Deadline",
+            text: "What is your exact target launch date?",
+            type: "date",
+            mandatory: true
+          });
+        } else if (lower.includes("page")) {
+          pushSheetQ({
+            category: "Deliverables",
+            priority: "High",
+            originalReq: r.quote || "Missing Page Count",
+            text: "How many pages or core screens should be included in the initial release?",
+            type: "number",
+            mandatory: true
+          });
+        } else if (lower.includes("acceptance")) {
+          pushSheetQ({
+            category: "Acceptance Criteria",
+            priority: "Medium",
+            originalReq: "Missing Acceptance Criteria",
+            text: "What acceptance criteria must pass before final sign-off?",
+            type: "long_text",
+            mandatory: false
+          });
+        } else if (lower.includes("constraint")) {
+          pushSheetQ({
+            category: "Constraints",
+            priority: "Low",
+            originalReq: "Missing Constraints",
+            text: "Are there any technical, browser, or compliance constraints we must follow?",
+            type: "long_text",
+            mandatory: false
+          });
+        } else {
+          pushSheetQ({
+            category: r.category,
+            priority: r.status === "UNCLEAR" ? "High" : "Medium",
+            originalReq: r.quote || r.name,
+            text: `Please clarify details for "${r.name}" (${r.explanation}).`,
+            type: "long_text",
+            mandatory: false
+          });
+        }
+      });
+
+    renumberAnswerSheet(project);
+    return added;
+  }
+
+  function renumberAnswerSheet(project) {
+    ensureRound3Fields(project);
+    project.answerSheet.forEach((q, idx) => {
+      q.number = idx + 1;
+    });
+  }
+
+  /* ==========================================================================
+     ROUND 3 IMPROVEMENT 3: FOLLOW-UP DIFF & CHANGE TRACKING
+     ========================================================================== */
+
+  function extractUnitsForDiff(text) {
+    return String(text || "")
+      .split(/[\n.!?;]+|\band\b/i)
+      .map((s) => s.trim())
+      .filter((s) => s.length > 2);
+  }
+
+  function normalizeDiffPhrase(s) {
+    return s
+      .toLowerCase()
+      .replace(/\b(the|a|an|should|have|be|with|to|for|add|include|update|website|app|please|need|want)\b/g, "")
+      .replace(/\d+/g, "#")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function compareFollowUpAgainstBrief(project, followUpText) {
+    const b = project.brief || {};
+    const baseline = [
+      project.originalRequest,
+      b.deliverables,
+      b.features,
+      b.constraints,
+      ...(b.confirmedItems || [])
+    ]
+      .filter((x) => x && x !== "To be confirmed")
+      .join(". ");
+
+    const oldUnits = extractUnitsForDiff(baseline);
+    const newUnits = extractUnitsForDiff(followUpText);
+    const results = [];
+    const matchedOld = new Set();
+
+    const contradictions = [
+      [/web\s*only|no mobile/i, /mobile\s*app|ios|android/i, "Mobile application conflicts with earlier web-only assumption."],
+      [/no login|guest only/i, /login|authentication|user accounts/i, "Authentication conflicts with earlier guest-only statement."],
+      [/single payment|stripe only/i, /additional payment|paypal|razorpay/i, "Additional payment gateways conflict with single-gateway scope."],
+      [/minimalist|simple/i, /heavy animation|3d|complex/i, "Complex visual direction contradicts earlier simple/minimalist scope."]
+    ];
+
+    newUnits.forEach((unit) => {
+      const lower = unit.toLowerCase();
+      const numMatch = unit.match(/(\d+)\s*(pages?|screens?|payment methods?|weeks?|days?|users?)/i);
+
+      let numOldIdx = -1;
+      if (numMatch) {
+        const noun = numMatch[2].toLowerCase().replace(/s$/, "");
+        numOldIdx = oldUnits.findIndex(
+          (o, idx) => !matchedOld.has(idx) && new RegExp(`\\d+\\s*${noun}s?`, "i").test(o)
+        );
+      }
+
+      if (numOldIdx !== -1) {
+        matchedOld.add(numOldIdx);
+        const oldUnit = oldUnits[numOldIdx];
+        const oldNum = oldUnit.match(/(\d+)\s*(pages?|screens?|payment methods?|weeks?|days?|users?)/i);
+        const oldVal = oldNum ? Number(oldNum[1]) : null;
+        const newVal = Number(numMatch[1]);
+        const delta = oldVal !== null ? newVal - oldVal : null;
+
+        if (oldVal === newVal) {
+          results.push({
+            id: uid("diff"),
+            changeType: "UNCHANGED",
+            previousReq: oldUnit,
+            updatedReq: unit,
+            oldValue: oldNum[0],
+            newValue: numMatch[0],
+            changeLabel: "0",
+            originalSource: oldUnit,
+            updatedSource: unit,
+            timestamp: new Date().toISOString(),
+            impact: "No scope change.",
+            question: "None needed.",
+            decision: "pending"
+          });
+        } else {
+          const sign = delta > 0 ? `+${delta}` : `${delta}`;
+          results.push({
+            id: uid("diff"),
+            changeType: "MODIFIED",
+            previousReq: oldUnit,
+            updatedReq: unit,
+            oldValue: oldNum ? oldNum[0] : oldUnit,
+            newValue: numMatch[0],
+            changeLabel: `${sign} ${numMatch[2]}`,
+            originalSource: oldUnit,
+            updatedSource: unit,
+            timestamp: new Date().toISOString(),
+            impact: `Scope ${delta > 0 ? "increase" : "reduction"} (${sign} ${numMatch[2]}); timeline & effort may change.`,
+            question: `Please confirm updating from ${oldNum ? oldNum[0] : oldUnit} to ${numMatch[0]} and review revised effort.`,
+            decision: "pending"
+          });
+        }
+        return;
+      }
+
+      const conflict = contradictions.find(
+        ([p1, p2]) => (p1.test(baseline) && p2.test(unit)) || (p2.test(baseline) && p1.test(unit))
+      );
+      if (conflict) {
+        results.push({
+          id: uid("diff"),
+          changeType: "CONFLICTING",
+          previousReq: "Earlier brief requirement",
+          updatedReq: unit,
+          oldValue: "Conflicting earlier requirement",
+          newValue: unit,
+          changeLabel: "Conflict",
+          originalSource: baseline.slice(0, 140),
+          updatedSource: unit,
+          timestamp: new Date().toISOString(),
+          impact: `${conflict[2]} Clarification required before updating brief.`,
+          question: `Your update ("${unit}") conflicts with earlier expectations. Which requirement should apply?`,
+          decision: "pending"
+        });
+        return;
+      }
+
+      const norm = normalizeDiffPhrase(unit);
+      const sameIdx = oldUnits.findIndex(
+        (o, idx) => !matchedOld.has(idx) && (normalizeDiffPhrase(o) === norm || o.toLowerCase() === lower)
+      );
+      if (sameIdx !== -1) {
+        matchedOld.add(sameIdx);
+        results.push({
+          id: uid("diff"),
+          changeType: "UNCHANGED",
+          previousReq: oldUnits[sameIdx],
+          updatedReq: unit,
+          oldValue: oldUnits[sameIdx],
+          newValue: unit,
+          changeLabel: "Unchanged",
+          originalSource: oldUnits[sameIdx],
+          updatedSource: unit,
+          timestamp: new Date().toISOString(),
+          impact: "Matches current accepted brief.",
+          question: "None needed.",
+          decision: "pending"
+        });
+        return;
+      }
+
+      if (/^(?:remove|drop|exclude|cancel|no longer need)\s+/i.test(unit)) {
+        return;
+      }
+
+      results.push({
+        id: uid("diff"),
+        changeType: "ADDED",
+        previousReq: "Not in original brief",
+        updatedReq: unit,
+        oldValue: "None",
+        newValue: unit,
+        changeLabel: "New Requirement",
+        originalSource: "—",
+        updatedSource: unit,
+        timestamp: new Date().toISOString(),
+        impact: "Potential scope addition; requires effort & timeline review.",
+        question: `Should "${unit}" be included in Phase 1 or Phase 2?`,
+        decision: "pending"
+      });
+    });
+
+    const removals = followUpText.match(/(?:remove|drop|exclude|cancel|no longer need)\s+([^.!?\n]+)/gi) || [];
+    removals.forEach((rm) => {
+      const target = rm.replace(/^(?:remove|drop|exclude|cancel|no longer need)\s+/i, "").trim();
+      const matched = oldUnits.find((o) => o.toLowerCase().includes(target.toLowerCase())) || target;
+      results.push({
+        id: uid("diff"),
+        changeType: "REMOVED",
+        previousReq: matched,
+        updatedReq: "Requested removal",
+        oldValue: matched,
+        newValue: "Removed",
+        changeLabel: "Removed",
+        originalSource: matched,
+        updatedSource: rm,
+        timestamp: new Date().toISOString(),
+        impact: "Scope reduction; verify dependent deliverables.",
+        question: `Confirm permanent removal of "${matched}" from deliverables?`,
+        decision: "pending"
+      });
+    });
+
+    return results;
+  }
+
+  function applyDiffToProjectBrief(project, diff) {
+    ensureRound3Fields(project);
+    if (diff.changeType === "ADDED") {
+      project.brief.confirmedItems.push(`${diff.updatedReq} (Approved follow-up)`);
+      project.brief.features = project.brief.features === "To be confirmed"
+        ? diff.updatedReq
+        : `${project.brief.features}, ${diff.updatedReq}`;
+    } else if (diff.changeType === "MODIFIED" || diff.changeType === "CONFLICTING") {
+      project.brief.confirmedItems.push(`Updated: ${diff.updatedReq} (replaces: ${diff.oldValue})`);
+      project.brief.deliverables = project.brief.deliverables === "To be confirmed"
+        ? diff.updatedReq
+        : `${project.brief.deliverables}; Updated: ${diff.updatedReq}`;
+    } else if (diff.changeType === "REMOVED") {
+      project.brief.confirmedItems = project.brief.confirmedItems.filter(
+        (item) => !item.toLowerCase().includes(diff.previousReq.toLowerCase())
+      );
+      project.brief.missingItems.push(`Removed by follow-up: ${diff.previousReq}`);
+    }
+  }
+
   /* -------------------- Demo Project -------------------- */
 
   function createDemoProject() {
@@ -972,7 +1562,7 @@
     const brief = generateBriefFromAnalysis("Demo: Modern Website Request", "Website", originalRequest, requirements);
     const questions = generateClientQuestions(requirements, vagueTerms);
 
-    return {
+    const demo = {
       id: "demo_modern_website",
       name: "Demo: Modern Website Request",
       category: "Website",
@@ -986,8 +1576,22 @@
       vagueTerms,
       checklist,
       brief,
-      questions
+      questions,
+      forks: [],
+      answerSheet: [],
+      submissions: [],
+      history: [],
+      versions: [],
+      version: 1,
+      shareToken: null
     };
+
+    buildForksForProject(demo);
+    generateAnswerSheetForProject(demo);
+    addHistoryEvent(demo, "CREATED", "Original Project Request Received", originalRequest);
+    addHistoryEvent(demo, "ANALYSED", "Initial Brief Analysis Completed", `${vagueTerms.length} vague term(s) forked.`);
+    createVersionSnapshot(demo, "Initial baseline brief");
+    return demo;
   }
 
   /* -------------------- AI + Rule-Based Analysis Pipeline -------------------- */
@@ -1055,8 +1659,21 @@
       vagueTerms,
       checklist,
       brief,
-      questions
+      questions,
+      forks: [],
+      answerSheet: [],
+      submissions: [],
+      history: [],
+      versions: [],
+      version: 1,
+      shareToken: null
     };
+
+    buildForksForProject(project);
+    generateAnswerSheetForProject(project);
+    addHistoryEvent(project, "CREATED", "Original Project Request Received", textToStore);
+    addHistoryEvent(project, "ANALYSED", "Initial Brief Analysis Completed", `${verificationReport.verifiedQuotes} verified quote(s), ${vagueTerms.length} vague term(s).`);
+    createVersionSnapshot(project, "Initial baseline brief");
 
     state.projects.unshift(project);
     saveProjects();
@@ -1149,7 +1766,7 @@
               <div class="project-card-top">
                 <div>
                   <h3>${escapeHtml(p.name)}</h3>
-                  <div class="project-meta">${escapeHtml(p.category)} • ${formatDate(p.createdAt)} • ${c.total} requirements</div>
+                  <div class="project-meta">${escapeHtml(p.category)} • ${formatDate(p.createdAt)} • ${c.total} requirements • v${p.version || 1}</div>
                 </div>
                 ${p.isDemo ? '<span class="demo-tag">Demonstration Data</span>' : ""}
               </div>
@@ -1215,9 +1832,19 @@
       return;
     }
 
+    if (project.forks.length === 0 && (project.vagueTerms?.length || 0) > 0) {
+      buildForksForProject(project);
+    }
+    if (project.answerSheet.length === 0) {
+      generateAnswerSheetForProject(project);
+    }
+    if (project.versions.length === 0) {
+      createVersionSnapshot(project, "Baseline snapshot");
+    }
+
     document.getElementById("workspace-project-title").textContent = project.name;
     document.getElementById("workspace-project-meta").textContent =
-      `${project.category} • Created ${formatDate(project.createdAt)} • Updated ${formatDate(project.updatedAt)}`;
+      `${project.category} • v${project.version} • Created ${formatDate(project.createdAt)} • Updated ${formatDate(project.updatedAt)}`;
     document.getElementById("ws-demo-badge").classList.toggle("hidden", !project.isDemo);
     document.getElementById("ws-engine-badge").textContent = project.engineUsed || "Code Verified";
 
@@ -1233,16 +1860,22 @@
     `;
 
     document.getElementById("count-vague-tab").textContent = String((project.vagueTerms || []).length);
+    document.getElementById("count-forks-tab").textContent = String((project.forks || []).length);
     const unresolvedCount = (project.checklist || []).filter((c) => c.clientStatus !== "CONFIRMED").length;
     document.getElementById("count-checklist-tab").textContent = String(unresolvedCount);
     document.getElementById("count-questions-tab").textContent = String((project.questions || []).length);
+    document.getElementById("count-sheet-tab").textContent = String((project.answerSheet || []).length);
+    document.getElementById("count-followup-tab").textContent = String((project.history || []).length);
 
     renderHighlightsPanel(project);
     renderRequirementsPanel(project);
     renderVagueTermsPanel(project);
+    renderForksPanel(project);
     renderChecklistPanel(project);
     renderBriefPanel(project);
     renderQuestionsPanel(project);
+    renderAnswerSheetPanel(project);
+    renderFollowUpAndHistoryPanel(project);
   }
 
   function renderHighlightsPanel(project) {
@@ -1391,6 +2024,68 @@
         </article>
       `
       )
+      .join("");
+  }
+
+  function renderForksPanel(project) {
+    const container = document.getElementById("forks-container");
+    if (!project.forks || project.forks.length === 0) {
+      container.innerHTML = `<p class="muted-text">No vague requirements found to fork. Click "Generate / Refresh Forks" after adding vague terms.</p>`;
+      return;
+    }
+
+    container.innerHTML = project.forks
+      .map((fork) => {
+        const pillCls =
+          fork.status === "Client Confirmed"
+            ? "status-confirmed"
+            : fork.status === "Pending Client Confirmation"
+              ? "status-unclear"
+              : "status-missing";
+        return `
+        <div class="fork-group">
+          <div class="fork-group-head">
+            <div>
+              <strong>Vague Requirement: “${escapeHtml(fork.sourceTerm)}”</strong>
+              <div class="muted-text" style="font-size:0.84rem;">Original client wording: “${escapeHtml(fork.originalClause)}”</div>
+            </div>
+            <span class="status-pill ${pillCls}">${escapeHtml(fork.status)}</span>
+          </div>
+          <div class="fork-cards-grid">
+            ${fork.options
+              .map((opt) => {
+                const isSelected = fork.selectedOptionId === opt.id;
+                return `
+                <article class="fork-card ${isSelected ? "selected" : ""} ${opt.rejected ? "rejected" : ""}">
+                  <div class="inline-actions" style="justify-content:space-between;">
+                    <span class="pill-badge" style="margin:0;">${escapeHtml(opt.label)}${opt.custom ? " (Custom)" : ""}</span>
+                    ${isSelected ? `<span class="status-pill ${fork.status === "Client Confirmed" ? "status-confirmed" : "status-unclear"}">${fork.status === "Client Confirmed" ? "Confirmed" : "Pending Client Confirmation"}</span>` : ""}
+                    ${opt.rejected ? `<span class="status-pill status-missing">Rejected</span>` : ""}
+                  </div>
+                  <h3>${escapeHtml(opt.title)}</h3>
+                  <p class="muted-text" style="margin:0;font-size:0.86rem;">${escapeHtml(opt.explanation)}</p>
+                  <div class="fork-detail"><strong>Features included:</strong> ${escapeHtml((opt.features || []).join(", "))}</div>
+                  <div class="fork-detail"><strong>Assumptions:</strong> ${escapeHtml((opt.assumptions || []).join(", "))}</div>
+                  <div class="fork-detail"><strong>Potential scope impact:</strong> ${escapeHtml(opt.impact)}</div>
+                  <div class="fork-detail"><strong>Missing information:</strong> ${escapeHtml(opt.missing)}</div>
+                  <div class="fork-detail"><strong>Suggested question:</strong> ${escapeHtml(opt.question)}</div>
+                  <div class="inline-actions" style="margin-top:auto;padding-top:8px;">
+                    <button type="button" class="btn btn-primary btn-xs" data-fork-select="${escapeHtml(fork.id)}" data-opt-id="${escapeHtml(opt.id)}">
+                      ${isSelected ? "Selected" : "Select & Save"}
+                    </button>
+                    <button type="button" class="btn btn-secondary btn-xs" data-fork-edit="${escapeHtml(fork.id)}" data-opt-id="${escapeHtml(opt.id)}">Edit</button>
+                    <button type="button" class="btn btn-danger btn-xs" data-fork-reject="${escapeHtml(fork.id)}" data-opt-id="${escapeHtml(opt.id)}">
+                      ${opt.rejected ? "Undo Reject" : "Reject"}
+                    </button>
+                  </div>
+                </article>
+              `;
+              })
+              .join("")}
+          </div>
+        </div>
+      `;
+      })
       .join("");
   }
 
@@ -1592,6 +2287,47 @@
     window.print();
   }
 
+  function printAnswerSheetAsPdf(project) {
+    const sheet = document.getElementById("print-brief-sheet");
+    sheet.innerHTML = `
+      <div class="print-brief">
+        <h1>Client Answer Sheet: ${escapeHtml(project.name)}</h1>
+        <p><strong>Category:</strong> ${escapeHtml(project.category)} &nbsp;|&nbsp; <strong>Date:</strong> ${formatDate(project.updatedAt)}</p>
+        <ol>
+          ${(project.answerSheet || [])
+            .map(
+              (q) => `
+            <li style="margin-bottom:12px;">
+              <strong>[${escapeHtml(q.priority)} Priority • ${escapeHtml(q.category)}]</strong> ${escapeHtml(q.text)}<br>
+              <em>Original requirement:</em> ${escapeHtml(q.originalReq)}<br>
+              <em>Status:</em> ${escapeHtml(q.status)} ${q.answer ? `— <strong>Answer:</strong> ${escapeHtml(q.answer)}` : ""}
+            </li>
+          `
+            )
+            .join("")}
+        </ol>
+      </div>
+    `;
+    window.print();
+  }
+
+  function printHistoryAsPdf(project) {
+    const sheet = document.getElementById("print-brief-sheet");
+    sheet.innerHTML = `
+      <div class="print-brief">
+        <h1>Change History: ${escapeHtml(project.name)} (v${project.version})</h1>
+        <ul>
+          ${(project.history || [])
+            .map(
+              (h) => `<li><strong>[${escapeHtml(h.type)}] ${escapeHtml(h.title)}</strong> (${formatDateTime(h.timestamp)}): ${escapeHtml(h.detail)}</li>`
+            )
+            .join("")}
+        </ul>
+      </div>
+    `;
+    window.print();
+  }
+
   function renderQuestionsPanel(project) {
     const container = document.getElementById("client-questions-container");
     const questions = project.questions || [];
@@ -1627,6 +2363,403 @@
         `;
       })
       .join("");
+  }
+
+  function renderAnswerSheetPanel(project) {
+    const listEl = document.getElementById("sheet-questions-list");
+    const subsEl = document.getElementById("sheet-submissions-list");
+    const summaryEl = document.getElementById("sheet-status-summary");
+    const filterVal = state.sheetPriorityFilter;
+
+    const sheet = project.answerSheet || [];
+    const awaiting = sheet.filter((q) => q.status === "Awaiting Answer").length;
+    const answered = sheet.filter((q) => q.status === "Answered" || q.status === "Partially Answered" || q.status === "Reviewed").length;
+    const confirmed = sheet.filter((q) => q.status === "Confirmed").length;
+    summaryEl.textContent = `${sheet.length} Question(s) • ${awaiting} Awaiting Answer • ${answered} Answered/Reviewed • ${confirmed} Confirmed`;
+
+    const filtered = sheet.filter((q) => filterVal === "ALL" || q.priority === filterVal);
+    if (!filtered.length) {
+      listEl.innerHTML = `<p class="muted-text">No questions match this filter. Click "Auto-Generate Sheet" or "+ Add Question".</p>`;
+    } else {
+      listEl.innerHTML = filtered
+        .map((q) => {
+          const prioCls = q.priority === "High" ? "status-unclear" : q.priority === "Medium" ? "status-missing" : "status-confirmed";
+          const statusCls = q.status === "Confirmed" ? "status-confirmed" : q.status === "Awaiting Answer" ? "status-missing" : "status-unclear";
+          return `
+          <article class="sheet-q-card">
+            <div class="sheet-q-top">
+              <div class="inline-actions">
+                <strong>Q${q.number}.</strong>
+                <span class="status-pill ${prioCls}">${escapeHtml(q.priority)} Priority</span>
+                <span class="pill-badge" style="margin:0;">${escapeHtml(q.category)}</span>
+                <span class="demo-tag">${escapeHtml(q.type.replace("_", " "))}</span>
+                ${q.mandatory ? `<span class="status-pill status-unclear">Mandatory *</span>` : ""}
+              </div>
+              <span class="status-pill ${statusCls}">${escapeHtml(q.status)}</span>
+            </div>
+            <p class="muted-text" style="margin:0 0 4px;font-size:0.82rem;">Original requirement: “${escapeHtml(q.originalReq)}”</p>
+            <p style="margin:0 0 10px;font-weight:600;">${escapeHtml(q.text)}</p>
+            ${q.answer ? `<div class="diff-value-box" style="margin-bottom:10px;"><strong>Draft / Client Answer:</strong> ${escapeHtml(q.answer)}${q.comments ? `<br><span class="muted-text">Comments: ${escapeHtml(q.comments)}</span>` : ""}</div>` : ""}
+            <div class="inline-actions">
+              <button type="button" class="btn btn-secondary btn-xs" data-sq-move="${escapeHtml(q.id)}" data-dir="-1">Up</button>
+              <button type="button" class="btn btn-secondary btn-xs" data-sq-move="${escapeHtml(q.id)}" data-dir="1">Down</button>
+              <button type="button" class="btn btn-secondary btn-xs" data-sq-edit="${escapeHtml(q.id)}">Edit</button>
+              <button type="button" class="btn btn-secondary btn-xs" data-sq-mand="${escapeHtml(q.id)}">${q.mandatory ? "Make Optional" : "Make Mandatory"}</button>
+              <button type="button" class="btn btn-danger btn-xs" data-sq-del="${escapeHtml(q.id)}">Delete</button>
+            </div>
+          </article>
+        `;
+        })
+        .join("");
+    }
+
+    const subs = project.submissions || [];
+    if (!subs.length) {
+      subsEl.innerHTML = `<p class="muted-text">No client submissions yet. Share the link above to collect answers directly from your client.</p>`;
+    } else {
+      subsEl.innerHTML = subs
+        .map(
+          (sub) => `
+        <article class="sheet-q-card" style="margin-bottom:10px;">
+          <div class="sheet-q-top">
+            <div>
+              <strong>Submission ${escapeHtml(sub.id)}</strong>
+              <span class="muted-text"> • ${formatDateTime(sub.submittedAt)}</span>
+            </div>
+            <span class="status-pill ${sub.status === "Accepted" ? "status-confirmed" : sub.status === "Rejected" ? "status-missing" : "status-unclear"}">${escapeHtml(sub.status)}</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px;margin:8px 0;">
+            ${sub.answers
+              .map(
+                (a) => `
+              <div class="diff-value-box">
+                <strong>${escapeHtml(a.questionText)}</strong><br>
+                Answer: ${escapeHtml(a.answer || "—")}
+                ${a.comments ? `<div class="muted-text">Comments: ${escapeHtml(a.comments)}</div>` : ""}
+              </div>
+            `
+              )
+              .join("")}
+          </div>
+          ${
+            sub.status === "Pending Owner Review"
+              ? `<div class="inline-actions">
+                  <button type="button" class="btn btn-primary btn-xs" data-sub-accept="${escapeHtml(sub.id)}">Accept Answers &amp; Update Brief</button>
+                  <button type="button" class="btn btn-danger btn-xs" data-sub-reject="${escapeHtml(sub.id)}">Request Revision</button>
+                </div>`
+              : ""
+          }
+        </article>
+      `
+        )
+        .join("");
+    }
+  }
+
+  function renderFollowUpAndHistoryPanel(project) {
+    const diffListEl = document.getElementById("followup-diff-list");
+    const actionsBar = document.getElementById("followup-diff-actions");
+    const diffs = state.lastDiffResults;
+
+    if (!diffs.length) {
+      actionsBar.classList.add("hidden");
+      diffListEl.innerHTML = `<p class="muted-text">Paste a follow-up client message above and click "Compare Follow-up Request" to inspect changes.</p>`;
+    } else {
+      const hasPending = diffs.some((d) => d.decision === "pending" && d.changeType !== "UNCHANGED");
+      actionsBar.classList.toggle("hidden", !hasPending);
+
+      diffListEl.innerHTML = diffs
+        .map((d) => {
+          const badgeCls =
+            d.changeType === "ADDED"
+              ? "diff-added"
+              : d.changeType === "REMOVED"
+                ? "diff-removed"
+                : d.changeType === "MODIFIED"
+                  ? "diff-modified"
+                  : d.changeType === "CONFLICTING"
+                    ? "diff-conflicting"
+                    : "diff-unchanged";
+          return `
+          <article class="diff-card type-${escapeHtml(d.changeType)}">
+            <div class="sheet-q-top">
+              <div class="inline-actions">
+                <span class="diff-badge ${badgeCls}">${escapeHtml(d.changeType)}</span>
+                ${d.changeLabel ? `<span class="demo-tag">CHANGE: ${escapeHtml(d.changeLabel)}</span>` : ""}
+              </div>
+              <span class="status-pill ${d.decision === "approved" ? "status-confirmed" : d.decision === "rejected" ? "status-missing" : "status-unclear"}">${escapeHtml(d.decision.toUpperCase())}</span>
+            </div>
+            <div class="diff-values-grid">
+              <div class="diff-value-box"><strong>OLD VALUE:</strong><br>${escapeHtml(d.oldValue || d.previousReq)}</div>
+              <div class="diff-value-box"><strong>NEW VALUE:</strong><br>${escapeHtml(d.newValue || d.updatedReq)}</div>
+            </div>
+            <div class="fork-detail"><strong>Original source text:</strong> ${escapeHtml(d.originalSource)}</div>
+            <div class="fork-detail"><strong>Updated source text:</strong> ${escapeHtml(d.updatedSource)}</div>
+            <div class="fork-detail"><strong>Potential project impact:</strong> ${escapeHtml(d.impact)}</div>
+            <div class="fork-detail"><strong>Suggested clarification question:</strong> ${escapeHtml(d.question)}</div>
+            <div class="fork-detail"><strong>Timestamp:</strong> ${formatDateTime(d.timestamp)}</div>
+            ${
+              d.decision === "pending" && d.changeType !== "UNCHANGED"
+                ? `<div class="inline-actions" style="margin-top:8px;">
+                    <button type="button" class="btn btn-primary btn-xs" data-diff-act="approved" data-diff-id="${escapeHtml(d.id)}">Approve Changes</button>
+                    <button type="button" class="btn btn-danger btn-xs" data-diff-act="rejected" data-diff-id="${escapeHtml(d.id)}">Reject Changes</button>
+                  </div>`
+                : ""
+            }
+          </article>
+        `;
+        })
+        .join("");
+    }
+
+    const timelineEl = document.getElementById("followup-history-timeline");
+    timelineEl.innerHTML = (project.history || []).length
+      ? project.history
+          .map(
+            (h) => `
+          <div class="timeline-item">
+            <div class="sheet-q-top">
+              <span class="pill-badge" style="margin:0;">${escapeHtml(h.type)}</span>
+              <small class="muted-text">${formatDateTime(h.timestamp)}</small>
+            </div>
+            <strong style="display:block;margin-top:4px;">${escapeHtml(h.title)}</strong>
+            <div class="muted-text" style="font-size:0.85rem;">${escapeHtml(h.detail)}</div>
+          </div>
+        `
+          )
+          .join("")
+      : `<p class="muted-text">No change history recorded yet.</p>`;
+
+    const versionsEl = document.getElementById("followup-versions-list");
+    versionsEl.innerHTML = (project.versions || []).length
+      ? project.versions
+          .map(
+            (v) => `
+          <div class="version-card">
+            <div class="sheet-q-top">
+              <strong>Version v${v.version}</strong>
+              <small class="muted-text">${formatDateTime(v.timestamp)}</small>
+            </div>
+            <p class="muted-text" style="margin:4px 0 8px;font-size:0.85rem;">${escapeHtml(v.reason)}</p>
+            <div class="inline-actions">
+              <button type="button" class="btn btn-secondary btn-xs" data-ver-preview="${v.version}">Preview</button>
+              <button type="button" class="btn btn-primary btn-xs" data-ver-restore="${v.version}">Restore v${v.version}</button>
+            </div>
+          </div>
+        `
+          )
+          .join("")
+      : `<p class="muted-text">No versions saved yet.</p>`;
+  }
+
+  /* -------------------- Client Portal Mode (?sheet=TOKEN) -------------------- */
+
+  async function initClientPortal(sheetParam) {
+    document.getElementById("app-shell").classList.add("hidden");
+    document.getElementById("client-portal").classList.remove("hidden");
+
+    let sheetData = null;
+
+    if (sheetParam.startsWith("b64_")) {
+      try {
+        sheetData = JSON.parse(decodeBase64Utf8(sheetParam.slice(4)));
+      } catch {
+        sheetData = null;
+      }
+    } else {
+      try {
+        const resp = await fetch(`/api/briefready?action=get-sheet&token=${encodeURIComponent(sheetParam)}`);
+        if (resp.ok) sheetData = await resp.json();
+      } catch {
+        sheetData = null;
+      }
+      if (!sheetData) {
+        try {
+          const store = JSON.parse(localStorage.getItem(STORAGE_KEYS.LOCAL_SHEETS) || "{}");
+          sheetData = store[sheetParam] || null;
+        } catch {
+          sheetData = null;
+        }
+      }
+    }
+
+    if (!sheetData || !Array.isArray(sheetData.questions)) {
+      document.getElementById("cp-project-title").textContent = "Invalid or Expired Client Link";
+      document.getElementById("cp-sheet-meta").textContent = "Please request a fresh link from the project owner.";
+      document.getElementById("cp-actions").classList.add("hidden");
+      return;
+    }
+
+    const tokenKey = sheetData.token || sheetParam;
+    const draftKey = `briefready_cp_draft_${tokenKey}`;
+    const submittedKey = `briefready_cp_submitted_${tokenKey}`;
+
+    document.getElementById("cp-project-title").textContent = sheetData.projectTitle || "Project Clarification";
+    document.getElementById("cp-sheet-meta").textContent = `${sheetData.questions.length} Question(s) • Direct Client Response Sheet`;
+
+    const form = document.getElementById("cp-questions-form");
+    const actionsEl = document.getElementById("cp-actions");
+    const confirmEl = document.getElementById("cp-confirmation");
+
+    let lastReceipt = null;
+    try {
+      const prior = localStorage.getItem(submittedKey);
+      if (prior) {
+        lastReceipt = JSON.parse(prior);
+        form.classList.add("hidden");
+        actionsEl.classList.add("hidden");
+        confirmEl.classList.remove("hidden");
+        document.getElementById("btn-cp-receipt").addEventListener("click", () => {
+          if (lastReceipt) downloadJsonFile(`briefready-client-answers-${lastReceipt.id}.json`, lastReceipt);
+        });
+        return;
+      }
+    } catch {
+      // Ignore
+    }
+
+    let draft = {};
+    try {
+      draft = JSON.parse(localStorage.getItem(draftKey) || "{}");
+    } catch {
+      draft = {};
+    }
+
+    form.innerHTML = sheetData.questions
+      .map((q) => {
+        const saved = draft[q.id] || { answer: "", comments: "" };
+        let inputHtml = "";
+        if (q.type === "long_text") {
+          inputHtml = `<textarea class="brief-input" rows="3" data-cp-ans="${escapeHtml(q.id)}" placeholder="Enter your response...">${escapeHtml(saved.answer)}</textarea>`;
+        } else if (q.type === "yes_no") {
+          inputHtml = `
+            <select class="brief-input" data-cp-ans="${escapeHtml(q.id)}">
+              <option value="">-- Select --</option>
+              <option value="Yes" ${saved.answer === "Yes" ? "selected" : ""}>Yes</option>
+              <option value="No" ${saved.answer === "No" ? "selected" : ""}>No</option>
+            </select>`;
+        } else if (q.type === "multiple_choice") {
+          const opts = (q.options || [])
+            .map((o) => `<option value="${escapeHtml(o)}" ${saved.answer === o ? "selected" : ""}>${escapeHtml(o)}</option>`)
+            .join("");
+          inputHtml = `<select class="brief-input" data-cp-ans="${escapeHtml(q.id)}"><option value="">-- Choose an option --</option>${opts}</select>`;
+        } else if (q.type === "date") {
+          inputHtml = `<input type="date" class="brief-input" data-cp-ans="${escapeHtml(q.id)}" value="${escapeHtml(saved.answer)}">`;
+        } else if (q.type === "number") {
+          inputHtml = `<input type="number" class="brief-input" data-cp-ans="${escapeHtml(q.id)}" value="${escapeHtml(saved.answer)}" placeholder="Enter a number...">`;
+        } else {
+          inputHtml = `<input type="text" class="brief-input" data-cp-ans="${escapeHtml(q.id)}" value="${escapeHtml(saved.answer)}" placeholder="Your answer...">`;
+        }
+
+        return `
+        <article class="card panel-card">
+          <div class="sheet-q-top">
+            <div class="inline-actions">
+              <strong>Q${q.number}.</strong>
+              <span class="pill-badge" style="margin:0;">${escapeHtml(q.category)}</span>
+              <span class="status-pill ${q.priority === "High" ? "status-unclear" : "status-missing"}">${escapeHtml(q.priority)}</span>
+            </div>
+            ${q.mandatory ? `<span class="status-pill status-unclear">Mandatory *</span>` : `<span class="status-pill status-missing">Optional</span>`}
+          </div>
+          <p class="muted-text" style="margin:4px 0 6px;font-size:0.83rem;">Original requirement: “${escapeHtml(q.originalReq)}”</p>
+          <label style="display:block;font-weight:700;margin-bottom:8px;">${escapeHtml(q.text)}</label>
+          <div class="form-group" style="margin-bottom:10px;">${inputHtml}</div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label>Optional Additional Comments</label>
+            <input type="text" class="brief-input" data-cp-comm="${escapeHtml(q.id)}" value="${escapeHtml(saved.comments)}" placeholder="Any extra notes...">
+          </div>
+        </article>
+      `;
+      })
+      .join("");
+
+    const collectAnswers = () =>
+      sheetData.questions.map((q) => {
+        const ansEl = form.querySelector(`[data-cp-ans="${q.id}"]`);
+        const commEl = form.querySelector(`[data-cp-comm="${q.id}"]`);
+        return {
+          questionId: q.id,
+          questionText: q.text,
+          mandatory: q.mandatory,
+          answer: ansEl ? ansEl.value.trim() : "",
+          comments: commEl ? commEl.value.trim() : ""
+        };
+      });
+
+    document.getElementById("btn-cp-save-draft").addEventListener("click", () => {
+      const items = collectAnswers();
+      const map = {};
+      items.forEach((i) => { map[i.questionId] = { answer: i.answer, comments: i.comments }; });
+      localStorage.setItem(draftKey, JSON.stringify(map));
+      showToast("Draft saved locally.");
+    });
+
+    document.getElementById("btn-cp-submit").addEventListener("click", async () => {
+      const errBox = document.getElementById("cp-error-box");
+      errBox.classList.add("hidden");
+
+      const collected = collectAnswers();
+      const missingMandatory = collected.filter((c) => c.mandatory && !c.answer);
+      if (missingMandatory.length) {
+        errBox.textContent = `Please complete all mandatory questions (${missingMandatory.length} remaining): "${missingMandatory[0].questionText}"`;
+        errBox.classList.remove("hidden");
+        return;
+      }
+
+      const btn = document.getElementById("btn-cp-submit");
+      btn.disabled = true;
+      btn.textContent = "Submitting...";
+
+      const submission = {
+        id: uid("sub"),
+        projectId: sheetData.projectId,
+        token: tokenKey,
+        submittedAt: new Date().toISOString(),
+        answers: collected,
+        status: "Pending Owner Review"
+      };
+
+      if (!sheetParam.startsWith("b64_")) {
+        try {
+          await fetch("/api/briefready?action=submit-answers", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(submission)
+          });
+        } catch {
+          // Offline / local fallback
+        }
+      }
+
+      loadStorage();
+      const proj = state.projects.find((p) => p.id === sheetData.projectId);
+      if (proj) {
+        ensureRound3Fields(proj);
+        proj.submissions.unshift(submission);
+        const answeredCount = collected.filter((c) => c.answer).length;
+        collected.forEach((c) => {
+          const sq = proj.answerSheet.find((item) => item.id === c.questionId);
+          if (sq && c.answer) {
+            sq.answer = c.answer;
+            sq.comments = c.comments;
+            sq.status = "Answered";
+          }
+        });
+        addHistoryEvent(proj, "CLIENT_SUBMITTED", "Client Submitted Answer Sheet", `${answeredCount} answer(s) submitted for review.`);
+        saveProjects();
+      }
+
+      localStorage.removeItem(draftKey);
+      localStorage.setItem(submittedKey, JSON.stringify(submission));
+      lastReceipt = submission;
+      form.classList.add("hidden");
+      actionsEl.classList.add("hidden");
+      confirmEl.classList.remove("hidden");
+    });
+
+    document.getElementById("btn-cp-receipt").addEventListener("click", () => {
+      if (lastReceipt) downloadJsonFile(`briefready-client-answers-${lastReceipt.id}.json`, lastReceipt);
+    });
   }
 
   /* -------------------- Settings & Create Defaults -------------------- */
@@ -1671,6 +2804,35 @@
     URL.revokeObjectURL(url);
   }
 
+  function openCustomForkModal(project, forkId, opt) {
+    const sel = document.getElementById("custom-fork-select");
+    sel.innerHTML = project.forks.map((f) => `<option value="${escapeHtml(f.id)}">${escapeHtml(f.sourceTerm)}</option>`).join("");
+    sel.value = forkId;
+    document.getElementById("custom-fork-edit-opt").value = opt ? opt.id : "";
+    document.getElementById("custom-fork-title").value = opt ? opt.title : "";
+    document.getElementById("custom-fork-explanation").value = opt ? opt.explanation : "";
+    document.getElementById("custom-fork-features").value = opt ? (opt.features || []).join(", ") : "";
+    document.getElementById("custom-fork-assumptions").value = opt ? (opt.assumptions || []).join(", ") : "";
+    document.getElementById("custom-fork-impact").value = opt ? opt.impact : "";
+    document.getElementById("custom-fork-missing").value = opt ? opt.missing : "";
+    document.getElementById("custom-fork-question").value = opt ? opt.question : "";
+    document.getElementById("custom-fork-modal").classList.remove("hidden");
+  }
+
+  function openSheetQuestionModal(q) {
+    document.getElementById("sq-modal-title").textContent = q ? "Edit Client Question" : "Add Client Question";
+    document.getElementById("sq-edit-id").value = q ? q.id : "";
+    document.getElementById("sq-category").value = q ? q.category : "Unclear Requirement";
+    document.getElementById("sq-priority").value = q ? q.priority : "High";
+    document.getElementById("sq-type").value = q ? q.type : "short_text";
+    document.getElementById("sq-original-req").value = q ? q.originalReq : "";
+    document.getElementById("sq-text").value = q ? q.text : "";
+    document.getElementById("sq-options").value = q && q.options ? q.options.join(", ") : "";
+    document.getElementById("sq-mandatory").checked = q ? Boolean(q.mandatory) : false;
+    document.getElementById("sq-options-wrap").classList.toggle("hidden", (q ? q.type : "short_text") !== "multiple_choice");
+    document.getElementById("sheet-question-modal").classList.remove("hidden");
+  }
+
   /* -------------------- Event Wiring -------------------- */
 
   function bindEvents() {
@@ -1686,6 +2848,7 @@
         state.activeProjectId = openProjBtn.dataset.openProject;
         state.selectedReqId = null;
         state.reqFilter = "ALL";
+        state.lastDiffResults = [];
         switchWorkspaceTab("highlights");
         navigateTo("workspace");
         return;
@@ -1760,6 +2923,196 @@
       const wsTab = e.target.closest("[data-ws-tab]");
       if (wsTab) {
         switchWorkspaceTab(wsTab.dataset.wsTab);
+        return;
+      }
+
+      const forkSelBtn = e.target.closest("[data-fork-select]");
+      if (forkSelBtn) {
+        const project = getActiveProject();
+        const fork = project?.forks.find((f) => f.id === forkSelBtn.dataset.forkSelect);
+        const opt = fork?.options.find((o) => o.id === forkSelBtn.dataset.optId);
+        if (fork && opt) {
+          fork.selectedOptionId = opt.id;
+          opt.rejected = false;
+          fork.status = "Pending Client Confirmation";
+          syncForkSelectionToBrief(project);
+          addHistoryEvent(project, "FORK_SELECTED", `Selected "${opt.title}" for "${fork.sourceTerm}"`, "Marked as Pending Client Confirmation.");
+          saveProjects();
+          renderWorkspace();
+          showToast("Interpretation saved as 'Pending Client Confirmation'.");
+        }
+        return;
+      }
+
+      const forkRejBtn = e.target.closest("[data-fork-reject]");
+      if (forkRejBtn) {
+        const project = getActiveProject();
+        const fork = project?.forks.find((f) => f.id === forkRejBtn.dataset.forkReject);
+        const opt = fork?.options.find((o) => o.id === forkRejBtn.dataset.optId);
+        if (fork && opt) {
+          opt.rejected = !opt.rejected;
+          if (opt.rejected && fork.selectedOptionId === opt.id) {
+            fork.selectedOptionId = null;
+            fork.status = "Unresolved";
+            syncForkSelectionToBrief(project);
+          }
+          saveProjects();
+          renderForksPanel(project);
+        }
+        return;
+      }
+
+      const forkEditBtn = e.target.closest("[data-fork-edit]");
+      if (forkEditBtn) {
+        const project = getActiveProject();
+        const fork = project?.forks.find((f) => f.id === forkEditBtn.dataset.forkEdit);
+        const opt = fork?.options.find((o) => o.id === forkEditBtn.dataset.optId);
+        if (project && fork && opt) openCustomForkModal(project, fork.id, opt);
+        return;
+      }
+
+      const sqMoveBtn = e.target.closest("[data-sq-move]");
+      if (sqMoveBtn) {
+        const project = getActiveProject();
+        if (!project) return;
+        const idx = project.answerSheet.findIndex((q) => q.id === sqMoveBtn.dataset.sqMove);
+        const targetIdx = idx + Number(sqMoveBtn.dataset.dir);
+        if (idx >= 0 && targetIdx >= 0 && targetIdx < project.answerSheet.length) {
+          const [moved] = project.answerSheet.splice(idx, 1);
+          project.answerSheet.splice(targetIdx, 0, moved);
+          renumberAnswerSheet(project);
+          saveProjects();
+          renderAnswerSheetPanel(project);
+        }
+        return;
+      }
+
+      const sqEditBtn = e.target.closest("[data-sq-edit]");
+      if (sqEditBtn) {
+        const project = getActiveProject();
+        const q = project?.answerSheet.find((item) => item.id === sqEditBtn.dataset.sqEdit);
+        if (q) openSheetQuestionModal(q);
+        return;
+      }
+
+      const sqMandBtn = e.target.closest("[data-sq-mand]");
+      if (sqMandBtn) {
+        const project = getActiveProject();
+        const q = project?.answerSheet.find((item) => item.id === sqMandBtn.dataset.sqMand);
+        if (q) {
+          q.mandatory = !q.mandatory;
+          saveProjects();
+          renderAnswerSheetPanel(project);
+        }
+        return;
+      }
+
+      const sqDelBtn = e.target.closest("[data-sq-del]");
+      if (sqDelBtn) {
+        const project = getActiveProject();
+        if (project && confirm("Delete this question from the Client Answer Sheet?")) {
+          project.answerSheet = project.answerSheet.filter((item) => item.id !== sqDelBtn.dataset.sqDel);
+          renumberAnswerSheet(project);
+          saveProjects();
+          renderWorkspace();
+        }
+        return;
+      }
+
+      const subAcceptBtn = e.target.closest("[data-sub-accept]");
+      if (subAcceptBtn) {
+        const project = getActiveProject();
+        const sub = project?.submissions.find((s) => s.id === subAcceptBtn.dataset.subAccept);
+        if (!project || !sub) return;
+        sub.status = "Accepted";
+        sub.reviewedAt = new Date().toISOString();
+
+        sub.answers.forEach((a) => {
+          const sq = project.answerSheet.find((item) => item.id === a.questionId);
+          if (sq && a.answer) {
+            sq.answer = a.answer;
+            sq.comments = a.comments;
+            sq.status = "Confirmed";
+            project.brief.confirmedItems.push(`${sq.category}: ${a.answer}`);
+            if (sq.category === "Interpretation Fork" && a.answer.toLowerCase() === "yes") {
+              project.forks.forEach((f) => {
+                if (f.selectedOptionId) f.status = "Client Confirmed";
+              });
+            }
+          }
+        });
+        syncForkSelectionToBrief(project);
+        addHistoryEvent(project, "ANSWERS_ACCEPTED", "Owner Accepted Client Answers", `Submission ${sub.id} confirmed into Living Brief.`);
+        createVersionSnapshot(project, "Client answers accepted");
+        saveProjects();
+        renderWorkspace();
+        showToast("Client answers accepted and Living Brief updated!");
+        return;
+      }
+
+      const subRejectBtn = e.target.closest("[data-sub-reject]");
+      if (subRejectBtn) {
+        const project = getActiveProject();
+        const sub = project?.submissions.find((s) => s.id === subRejectBtn.dataset.subReject);
+        if (project && sub) {
+          sub.status = "Rejected";
+          addHistoryEvent(project, "ANSWERS_REJECTED", "Owner Requested Revision", `Submission ${sub.id} marked for revision.`);
+          saveProjects();
+          renderAnswerSheetPanel(project);
+        }
+        return;
+      }
+
+      const diffBtn = e.target.closest("[data-diff-act]");
+      if (diffBtn) {
+        const project = getActiveProject();
+        const diff = state.lastDiffResults.find((d) => d.id === diffBtn.dataset.diffId);
+        if (!project || !diff) return;
+        const act = diffBtn.dataset.diffAct;
+        diff.decision = act;
+        if (act === "approved") {
+          applyDiffToProjectBrief(project, diff);
+          addHistoryEvent(project, "CHANGE_APPROVED", `Approved ${diff.changeType} Requirement`, diff.updatedReq);
+          createVersionSnapshot(project, `Approved ${diff.changeType}: ${diff.updatedReq.slice(0, 45)}`);
+          showToast("Change approved and Living Brief updated.");
+        } else {
+          addHistoryEvent(project, "CHANGE_REJECTED", `Rejected ${diff.changeType} Requirement`, diff.updatedReq);
+          showToast("Change rejected.");
+        }
+        saveProjects();
+        renderWorkspace();
+        return;
+      }
+
+      const verPrevBtn = e.target.closest("[data-ver-preview]");
+      if (verPrevBtn) {
+        const project = getActiveProject();
+        const v = project?.versions.find((item) => item.version === Number(verPrevBtn.dataset.verPreview));
+        if (!v) return;
+        document.getElementById("version-preview-body").innerHTML = `
+          <p><strong>Version v${v.version}</strong> • ${formatDateTime(v.timestamp)}</p>
+          <p class="muted-text">${escapeHtml(v.reason)}</p>
+          <div class="diff-value-box"><strong>Overview:</strong><br>${escapeHtml(v.snapshot.brief.overview)}</div>
+          <div class="diff-value-box" style="margin-top:8px;"><strong>Confirmed Items:</strong><br>${escapeHtml((v.snapshot.brief.confirmedItems || []).join("; ") || "None")}</div>
+        `;
+        document.getElementById("version-preview-modal").classList.remove("hidden");
+        return;
+      }
+
+      const verRestoreBtn = e.target.closest("[data-ver-restore]");
+      if (verRestoreBtn) {
+        const project = getActiveProject();
+        const verNum = Number(verRestoreBtn.dataset.verRestore);
+        const v = project?.versions.find((item) => item.version === verNum);
+        if (project && v && confirm(`Restore Living Brief to Version v${verNum}?`)) {
+          project.brief = JSON.parse(JSON.stringify(v.snapshot.brief));
+          project.requirements = JSON.parse(JSON.stringify(v.snapshot.requirements));
+          addHistoryEvent(project, "VERSION_RESTORED", `Restored Version v${verNum}`, v.reason);
+          createVersionSnapshot(project, `Restored from v${verNum}`);
+          saveProjects();
+          renderWorkspace();
+          showToast(`Restored to v${verNum}.`);
+        }
         return;
       }
 
@@ -1859,6 +3212,7 @@
       state.activeProjectId = demo.id;
       state.selectedReqId = null;
       state.reqFilter = "ALL";
+      state.lastDiffResults = [];
       switchWorkspaceTab("highlights");
       navigateTo("workspace");
     };
@@ -1921,6 +3275,7 @@
         state.activeProjectId = project.id;
         state.selectedReqId = null;
         state.reqFilter = "ALL";
+        state.lastDiffResults = [];
         switchWorkspaceTab("highlights");
         navigateTo("workspace");
         showToast("Analysis complete and quotes verified.");
@@ -1963,12 +3318,357 @@
       const project = getActiveProject();
       if (project) {
         project.vagueTerms = detectVagueTerms(project.originalRequest);
+        buildForksForProject(project);
         saveProjects();
-        renderVagueTermsPanel(project);
-        document.getElementById("count-vague-tab").textContent = String(project.vagueTerms.length);
+        renderWorkspace();
       }
       e.target.reset();
       showToast(`Added "${word}" and re-scanned request.`);
+    });
+
+    /* Round 3: Forks Toolbar & Modal */
+    document.getElementById("btn-generate-forks").addEventListener("click", () => {
+      const project = getActiveProject();
+      if (!project) return;
+      buildForksForProject(project);
+      addHistoryEvent(project, "FORKS", "Interpretation Forks Refreshed", `${project.forks.length} vague term(s) forked.`);
+      saveProjects();
+      renderWorkspace();
+      showToast("Interpretation forks refreshed.");
+    });
+
+    document.getElementById("btn-open-custom-fork").addEventListener("click", () => {
+      const project = getActiveProject();
+      if (!project || !project.forks.length) {
+        showToast("No vague terms available in this project.");
+        return;
+      }
+      openCustomForkModal(project, project.forks[0].id, null);
+    });
+
+    document.getElementById("btn-close-custom-fork").addEventListener("click", () => {
+      document.getElementById("custom-fork-modal").classList.add("hidden");
+    });
+
+    document.getElementById("btn-save-custom-fork").addEventListener("click", () => {
+      const project = getActiveProject();
+      if (!project) return;
+      const forkId = document.getElementById("custom-fork-select").value;
+      const editOptId = document.getElementById("custom-fork-edit-opt").value;
+      const title = document.getElementById("custom-fork-title").value.trim();
+      const explanation = document.getElementById("custom-fork-explanation").value.trim();
+      if (!title || !explanation) {
+        showToast("Title and explanation are required.");
+        return;
+      }
+
+      const fork = project.forks.find((f) => f.id === forkId);
+      if (!fork) return;
+
+      const payload = {
+        title,
+        explanation,
+        features: document.getElementById("custom-fork-features").value.split(",").map((s) => s.trim()).filter(Boolean),
+        assumptions: document.getElementById("custom-fork-assumptions").value.split(",").map((s) => s.trim()).filter(Boolean),
+        impact: document.getElementById("custom-fork-impact").value.trim() || "To be estimated",
+        missing: document.getElementById("custom-fork-missing").value.trim() || "None noted",
+        question: document.getElementById("custom-fork-question").value.trim() || `Do you confirm "${title}"?`
+      };
+
+      if (editOptId) {
+        const opt = fork.options.find((o) => o.id === editOptId);
+        if (opt) Object.assign(opt, payload);
+      } else {
+        fork.options.push({
+          id: uid("opt"),
+          label: `Interpretation ${String.fromCharCode(65 + fork.options.length)}`,
+          ...payload,
+          rejected: false,
+          custom: true
+        });
+      }
+
+      syncForkSelectionToBrief(project);
+      document.getElementById("custom-fork-modal").classList.add("hidden");
+      saveProjects();
+      renderWorkspace();
+      showToast("Interpretation saved.");
+    });
+
+    /* Round 3: Client Answer Sheet Toolbar & Modal */
+    document.getElementById("sheet-priority-filter").addEventListener("change", (e) => {
+      state.sheetPriorityFilter = e.target.value;
+      const project = getActiveProject();
+      if (project) renderAnswerSheetPanel(project);
+    });
+
+    document.getElementById("btn-sheet-generate").addEventListener("click", () => {
+      const project = getActiveProject();
+      if (!project) return;
+      const added = generateAnswerSheetForProject(project);
+      addHistoryEvent(project, "ANSWER_SHEET", "Client Answer Sheet Updated", `Added ${added} new question(s).`);
+      saveProjects();
+      renderWorkspace();
+      showToast(`Added ${added} question(s) to Answer Sheet.`);
+    });
+
+    document.getElementById("btn-sheet-add").addEventListener("click", () => {
+      if (!getActiveProject()) return;
+      openSheetQuestionModal(null);
+    });
+
+    document.getElementById("sq-type").addEventListener("change", (e) => {
+      document.getElementById("sq-options-wrap").classList.toggle("hidden", e.target.value !== "multiple_choice");
+    });
+
+    document.getElementById("btn-close-sq").addEventListener("click", () => {
+      document.getElementById("sheet-question-modal").classList.add("hidden");
+    });
+
+    document.getElementById("btn-save-sq").addEventListener("click", () => {
+      const project = getActiveProject();
+      if (!project) return;
+      const editId = document.getElementById("sq-edit-id").value;
+      const text = document.getElementById("sq-text").value.trim();
+      if (!text) {
+        showToast("Question description is required.");
+        return;
+      }
+
+      const qData = {
+        category: document.getElementById("sq-category").value,
+        priority: document.getElementById("sq-priority").value,
+        type: document.getElementById("sq-type").value,
+        originalReq: document.getElementById("sq-original-req").value.trim() || "Project Requirement",
+        text,
+        options: document.getElementById("sq-options").value.split(",").map((s) => s.trim()).filter(Boolean),
+        mandatory: document.getElementById("sq-mandatory").checked
+      };
+
+      if (editId) {
+        const existing = project.answerSheet.find((q) => q.id === editId);
+        if (existing) Object.assign(existing, qData);
+      } else {
+        project.answerSheet.push({
+          id: uid("sq"),
+          number: project.answerSheet.length + 1,
+          ...qData,
+          status: "Awaiting Answer",
+          answer: "",
+          comments: ""
+        });
+      }
+
+      renumberAnswerSheet(project);
+      document.getElementById("sheet-question-modal").classList.add("hidden");
+      saveProjects();
+      renderWorkspace();
+      showToast("Question saved.");
+    });
+
+    document.getElementById("btn-sheet-share").addEventListener("click", async () => {
+      const project = getActiveProject();
+      if (!project || !project.answerSheet.length) {
+        showToast("Add or generate at least one question first.");
+        return;
+      }
+
+      const payload = {
+        projectId: project.id,
+        projectTitle: project.name,
+        questions: project.answerSheet.map((q) => ({
+          id: q.id,
+          number: q.number,
+          category: q.category,
+          priority: q.priority,
+          type: q.type,
+          originalReq: q.originalReq,
+          text: q.text,
+          options: q.options,
+          mandatory: q.mandatory
+        }))
+      };
+
+      let shareUrl = "";
+      let note = "";
+
+      try {
+        const resp = await fetch("/api/briefready?action=create-sheet", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data && data.token) {
+            project.shareToken = data.token;
+            const base = window.location.href.split("?")[0];
+            shareUrl = `${base}?sheet=${encodeURIComponent(data.token)}`;
+            note = "Persistent database link active: client can answer from any browser.";
+          }
+        }
+      } catch {
+        // Static fallback
+      }
+
+      if (!shareUrl) {
+        const token = uid("local");
+        project.shareToken = token;
+        let store = {};
+        try {
+          store = JSON.parse(localStorage.getItem(STORAGE_KEYS.LOCAL_SHEETS) || "{}");
+        } catch {
+          store = {};
+        }
+        store[token] = payload;
+        localStorage.setItem(STORAGE_KEYS.LOCAL_SHEETS, JSON.stringify(store));
+        const encoded = encodeBase64Utf8(JSON.stringify({ token, ...payload }));
+        const base = window.location.href.split("?")[0];
+        shareUrl = `${base}?sheet=b64_${encoded}`;
+        note = "Static/local link generated: opens a separate client-facing answer sheet (syncs within this browser without a DB).";
+      }
+
+      addHistoryEvent(project, "SHARE_LINK", "Shareable Client Answer Link Created", `${project.answerSheet.length} question(s)`);
+      saveProjects();
+
+      document.getElementById("sheet-share-url").value = shareUrl;
+      document.getElementById("sheet-share-box").classList.remove("hidden");
+      document.getElementById("sheet-share-note").textContent = note;
+      renderWorkspace();
+      showToast("Shareable client link generated!");
+    });
+
+    document.getElementById("btn-sheet-copy-link").addEventListener("click", () => {
+      const val = document.getElementById("sheet-share-url").value;
+      if (val) copyToClipboard(val, "Shareable link copied!");
+    });
+
+    document.getElementById("btn-sheet-open-link").addEventListener("click", () => {
+      const val = document.getElementById("sheet-share-url").value;
+      if (val) window.open(val, "_blank", "noopener");
+    });
+
+    document.getElementById("btn-sheet-pdf").addEventListener("click", () => {
+      const project = getActiveProject();
+      if (project) printAnswerSheetAsPdf(project);
+    });
+
+    document.getElementById("btn-sheet-json").addEventListener("click", () => {
+      const project = getActiveProject();
+      if (project) downloadJsonFile(`${project.id}-answer-sheet.json`, { project: project.name, questions: project.answerSheet });
+    });
+
+    document.getElementById("btn-sheet-copy-text").addEventListener("click", () => {
+      const project = getActiveProject();
+      if (!project || !project.answerSheet.length) return;
+      const text = project.answerSheet.map((q) => `Q${q.number} [${q.priority}]: ${q.text}`).join("\n");
+      copyToClipboard(text, "Answer sheet questions copied!");
+    });
+
+    document.getElementById("btn-sheet-refresh-subs").addEventListener("click", async () => {
+      const project = getActiveProject();
+      if (!project) return;
+      if (project.shareToken && !project.shareToken.startsWith("local")) {
+        try {
+          const resp = await fetch("/api/briefready?action=get-submissions", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ token: project.shareToken })
+          });
+          if (resp.ok) {
+            const data = await resp.json();
+            if (Array.isArray(data.submissions)) {
+              const seen = new Set(project.submissions.map((s) => s.id));
+              data.submissions.forEach((s) => {
+                if (!seen.has(s.id)) {
+                  project.submissions.unshift({
+                    id: s.id,
+                    submittedAt: s.submitted_at || new Date().toISOString(),
+                    answers: s.answers || [],
+                    status: "Pending Owner Review"
+                  });
+                  addHistoryEvent(project, "CLIENT_SUBMITTED", "Client Submitted Answers", `Submission ${s.id} fetched.`);
+                }
+              });
+              saveProjects();
+            }
+          }
+        } catch {
+          // Offline fallback
+        }
+      }
+      renderWorkspace();
+      showToast("Submissions refreshed.");
+    });
+
+    /* Round 3: Follow-up Diff & History Toolbar */
+    document.getElementById("btn-compare-followup").addEventListener("click", () => {
+      const project = getActiveProject();
+      if (!project) return;
+      const text = document.getElementById("followup-request-input").value.trim();
+      if (!text) {
+        showToast("Please paste a follow-up client message first.");
+        return;
+      }
+      state.lastFollowUpText = text;
+      state.lastDiffResults = compareFollowUpAgainstBrief(project, text);
+      addHistoryEvent(project, "FOLLOWUP", "Client Follow-up Message Compared", text);
+      saveProjects();
+      renderWorkspace();
+      const changed = state.lastDiffResults.filter((d) => d.changeType !== "UNCHANGED").length;
+      showToast(`Detected ${changed} requirement change(s) for review.`);
+    });
+
+    document.getElementById("btn-approve-all-diffs").addEventListener("click", () => {
+      const project = getActiveProject();
+      if (!project) return;
+      let count = 0;
+      state.lastDiffResults.forEach((d) => {
+        if (d.decision === "pending" && d.changeType !== "UNCHANGED") {
+          d.decision = "approved";
+          applyDiffToProjectBrief(project, d);
+          count += 1;
+        }
+      });
+      if (count > 0) {
+        addHistoryEvent(project, "CHANGE_APPROVED", `Approved ${count} Follow-up Change(s)`, state.lastFollowUpText);
+        createVersionSnapshot(project, `Approved ${count} follow-up modification(s)`);
+        saveProjects();
+        renderWorkspace();
+        showToast(`Approved ${count} change(s) and updated Living Brief.`);
+      }
+    });
+
+    document.getElementById("btn-reject-all-diffs").addEventListener("click", () => {
+      const project = getActiveProject();
+      if (!project) return;
+      let count = 0;
+      state.lastDiffResults.forEach((d) => {
+        if (d.decision === "pending" && d.changeType !== "UNCHANGED") {
+          d.decision = "rejected";
+          count += 1;
+        }
+      });
+      if (count > 0) {
+        addHistoryEvent(project, "CHANGE_REJECTED", `Rejected ${count} Follow-up Change(s)`, "Original brief preserved.");
+        saveProjects();
+        renderWorkspace();
+        showToast("Changes rejected. Brief unchanged.");
+      }
+    });
+
+    document.getElementById("btn-export-history-json").addEventListener("click", () => {
+      const project = getActiveProject();
+      if (project) downloadJsonFile(`${project.id}-history.json`, { project: project.name, history: project.history, versions: project.versions });
+    });
+
+    document.getElementById("btn-export-history-pdf").addEventListener("click", () => {
+      const project = getActiveProject();
+      if (project) printHistoryAsPdf(project);
+    });
+
+    document.getElementById("btn-close-version-preview").addEventListener("click", () => {
+      document.getElementById("version-preview-modal").classList.add("hidden");
     });
 
     document.getElementById("chk-unresolved-only").addEventListener("change", (e) => {
@@ -2025,6 +3725,10 @@
       const project = getActiveProject();
       if (!project) return;
       syncBriefFromDom(project);
+      addHistoryEvent(project, "BRIEF_SAVED", "Living Brief Edited", "Manual edits saved.");
+      createVersionSnapshot(project, "Manual brief edit");
+      saveProjects();
+      renderWorkspace();
       showToast("Brief changes saved.");
     });
 
@@ -2087,7 +3791,7 @@
           let importedCount = 0;
           list.forEach((item) => {
             if (item && item.name && item.originalRequest && Array.isArray(item.requirements)) {
-              const cloned = { ...item, id: uid("proj") };
+              const cloned = ensureRound3Fields({ ...item, id: uid("proj") });
               state.projects.unshift(cloned);
               importedCount += 1;
             }
@@ -2163,8 +3867,14 @@
 
   function init() {
     loadStorage();
-    bindEvents();
-    navigateTo("landing");
+    const params = new URLSearchParams(window.location.search);
+    const sheetParam = params.get("sheet");
+    if (sheetParam) {
+      initClientPortal(sheetParam);
+    } else {
+      bindEvents();
+      navigateTo("landing");
+    }
   }
 
   document.addEventListener("DOMContentLoaded", init);
