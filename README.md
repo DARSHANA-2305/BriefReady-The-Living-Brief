@@ -44,31 +44,6 @@ Optional Serverless AI Backend (for Vercel):
 - vercel.json — Vercel routing configuration
 - .env.example — Environment variable template
 
-## Deployment
-
-### Option 1: Node Server (recommended — persistent client links)
-1. Run `npm start` (or build the included Dockerfile) on any host that provides `PORT`.
-2. Open the app, create a brief, generate the answer sheet, and click **Generate Shareable Link**.
-3. The link now works from any browser or device: the client answers, and **Refresh Submissions** in the Client Answer Sheet tab pulls the answers in for owner review.
-
-### Option 2: GitHub Pages (Static — 3 Files Only)
-Works immediately using the built-in offline rule-based extractor and quote verifier.
-
-1. Upload index.html, styles.css, and app.js to the root of your GitHub repository.
-2. Go to Settings -> Pages.
-3. Under Build and deployment, set Source to "Deploy from a branch" (main / /(root)).
-4. Click Save. Your live site will be available at https://<your-username>.github.io/<repo-name>/.
-
-### Option 3: Vercel (Static + Optional Serverless AI)
-1. Import your GitHub repository in Vercel (https://vercel.com).
-2. Use a lowercase Project Name (e.g., briefready-the-living-brief), keep Root Directory as ./, and Application Preset as Other.
-3. (Optional for live AI extraction) Add api/analyse.js, package.json, and vercel.json to your repo, then add your key under Project Settings -> Environment Variables:
-   - OPENAI_API_KEY = your API key
-   - AI_MODEL = gpt-4o-mini (optional)
-4. Click Deploy.
-
-If /api/analyse is not configured or unavailable, BriefReady automatically falls back to its built-in rule-based analyser so every workflow continues to work offline.
-
 ## Privacy
 
 - No account or login is required.
